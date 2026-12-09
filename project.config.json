@@ -1,0 +1,12 @@
+{
+  "appid": "touristappid",
+  "compileType": "game",
+  "projectname": "zodiac-step-minigame",
+  "minigameRoot": "./",
+  "setting": {"es6": true,"enhance": true,"minified": false,"urlCheck": true},
+  "packOptions": {"ignore": [
+    {"type":"folder","value":"server"}, {"type":"folder","value":"tests"}, {"type":"folder","value":"tools"},
+    {"type":"folder","value":"artifacts"}, {"type":"file","value":"README.md"}, {"type":"file","value":"实测报告.md"},
+    {"type":"file","value":"双击试玩.html"}, {"type":"file","value":".gitignore"}
+  ],"include": []}
+}

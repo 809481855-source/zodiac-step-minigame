@@ -1,0 +1,10 @@
+project.private.config.json
+node_modules/
+.env
+.env.*
+artifacts/
+design/
+.screenshots/
+.pai/
+__pycache__/
+*.log
