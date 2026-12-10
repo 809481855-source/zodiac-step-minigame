@@ -39,6 +39,7 @@ const { syncWeRun } = require('./werun');
 const { createCompetition } = require('./competition');
 const { createRaceAudio } = require('./race-audio');
 const { createAudioEngine } = require('./audio');
+const E = require('./week-event');
 const S = require('./simulation');
 const { sprite, ellipse, diamond, polygon, palette } = require('./art');
 const W = 390, KEY = 'zodiac-five-days-v1', NAV = 68;
@@ -123,6 +124,9 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   }
   let page = intro===false?(state.adopted?'home':'welcome'):'loading', modal = '', result = null, started = 0, isReplay = false, awardsAt = 0, cues = [], plan, dialogue=[];
   let stagingCount = 0, gunFired = false, chargeStarted = false;
+  // 赛事：raceMode 区分本地练习赛、每周赛事与好友房；raceSeek 用于拖动进度条回看。
+  let raceMode = 'practice', raceSeek = null, seekZone = null, lastYouRank = 0, rankGlow = 0;
+  let weekCache = { key: '', data: null }, weekNote = '';
   let introStart = null;
   const introAnimals = (() => {
     const pool = C.ZODIAC.slice(), picked = [];
@@ -349,10 +353,10 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   function nav() {
     const y=Math.max(0,H-(fullPage()?0:NAV));
     rect(0,y,W,NAV,0,B.panel); rule(0,y,W,y,B.line);
-    [['home','生肖'],['records','记录'],['lobby','赛事'],['codex','血缘'],['report','战报']].forEach(([p,name],i) => {
+    [['home','生肖'],['records','记录'],['event','赛事'],['codex','血缘'],['report','战报']].forEach(([p,name],i) => {
       const x=4+i*77,cx=x+37,on=page===p;
       if(on) rect(cx-30,y+8,60,33,17,B.blush);
-      icon(p==='lobby'?'race':p,cx,y+24,on?B.pink:B.faint);
+      icon(p==='event'?'race':p,cx,y+24,on?B.pink:B.faint);
       text(name,cx,y+54,12,on?B.pink:B.dim,on,'center');
       hit(x,y,75,NAV,()=>go(p));
     });
@@ -678,6 +682,224 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       text(s,xx+56,y+39,FS.body,on?B.pink:B.dim,on,'center');hit(xx,y+17,112,44,()=>set(i));
     });
   }
+  // ===== 每周赛事（本地成绩，不上传） =====
+  const weekStoreKey = () => 'zodiac-week-event-v1:' + (simulationHome ? 'sim' : 'formal') + ':' + state.mode;
+  const validWeekStore = value => !!value && typeof value === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(value.week || '');
+  function loadWeekStore(info) {
+    const key = weekStoreKey();
+    if (weekCache.key !== key) {
+      let raw = null;
+      try { raw = wx.getStorageSync(key); } catch (_) {}
+      weekCache = { key, data: validWeekStore(raw) ? raw : { week: info ? info.key : '', ready: null, result: null, friend: null } };
+    }
+    if (info && weekCache.data.week !== info.key) weekCache.data = { week: info.key, ready: null, result: null, friend: null };
+    return weekCache.data;
+  }
+  function saveWeekStore() {
+    try { wx.setStorageSync(weekCache.key, weekCache.data); weekNote = ''; }
+    catch (_) { weekNote = '本机存储不可用，赛事准备只保留在本次会话。'; }
+  }
+  function eventInfo(now = Date.now()) {
+    const info = E.weekInfo(C.bjDay(now));
+    if (!info) return null;
+    const store = loadWeekStore(info);
+    if (store.ready && store.ready.week !== info.key) store.ready = null;
+    if (store.result && store.result.week !== info.key) store.result = null;
+    if (store.friend && store.friend.week !== info.key) store.friend = null;
+    const steps = E.weeklySteps(active().days || {}, info.key);
+    return { info, store, steps, group: E.groupFor(steps), track: E.trackIndex(info.key), field: E.fieldState(info.key), status: simulationHome ? 'sim' : E.statusAt(now, info.raceAt) };
+  }
+  const snapshotFor = track => ({ ...C.standardSnapshot({ animal: state.animal, mode: state.mode, total: 0, noQi: true, train: state.train, timing: state.timing, color: state.color, attributes: C.trainWithSkin(state, currentTraining().attributes), skills: state.skills, laneSeed: Math.floor(Math.random() * 4294967296) }), track: Number.isInteger(track) ? track : (trackPreview ?? 0) });
+  function openEventPrep() { raceMode = 'event'; result = null; scroll = 0; go('race'); }
+  function startEventRace() {
+    const ev = eventInfo();
+    if (!ev) return;
+    if (!ev.store.ready) { openEventPrep(); return; }
+    startRace(ev.store.ready.snapshot, false, 'event');
+  }
+  function lockEventEntry() {
+    const ev = eventInfo();
+    if (!ev || ev.status === 'closed') return;
+    weekCache.data.ready = { week: ev.info.key, track: ev.track, at: Date.now(), snapshot: snapshotFor(ev.track) };
+    saveWeekStore();
+    sound.play('confirm');
+    go('event');
+  }
+  function startFriendRace() {
+    const ev = eventInfo();
+    if (!ev || !ev.store.friend) return;
+    weekNote = '';
+    startRace(snapshotFor(ev.track), false, 'friend');
+  }
+  function createFriendRoom() {
+    const ev = eventInfo();
+    if (!ev) return;
+    const seats = [{ name: '你', animal: state.animal }];
+    C.ZODIAC.filter(animal => animal !== state.animal).slice(0, 11).forEach((animal, i) => seats.push({ name: '好友' + (i + 1), animal }));
+    weekCache.data.friend = { week: ev.info.key, code: E.roomCode(Date.now()), at: Date.now() + 10 * 60000, seats, result: null };
+    saveWeekStore();
+    sound.play('confirm');
+  }
+  function recordEventResult() {
+    const info = E.weekInfo(C.bjDay(Date.now()));
+    if (!info) return;
+    const store = loadWeekStore(info);
+    const review = E.reviewOf(result, cues);
+    if (!review) return;
+    const first = !(store.result && store.result.week === info.key);
+    const best = first ? review.rank : Math.min(store.result.best || 99, review.rank);
+    store.result = { ...review, week: info.key, at: Date.now(), track: result.snapshot.track, best };
+    saveWeekStore();
+    if (first) grantEventReward();
+  }
+  // 完赛奖励：每周首场发放 1 训练点与 1 份随机点心，模拟模式只写模拟存档。
+  function grantEventReward() {
+    if (simulationHome) {
+      simulation.training = { ...simulation.training, points: Math.min(100000, (simulation.training.points || 0) + 1) };
+    } else {
+      const bucket = state[state.mode];
+      bucket.training = { ...bucket.training, points: Math.min(100000, (bucket.training.points || 0) + 1) };
+    }
+    const snack = C.SNACKS[Math.floor(Math.random() * C.SNACKS.length)];
+    state.snacks = { ...state.snacks, [snack]: Math.min(1000000, (state.snacks[snack] || 0) + 1) };
+    persist();
+    weekNote = `完赛奖励已发放：训练点 +1 · ${snack} ×1`;
+  }
+  function recordFriendResult() {
+    const info = E.weekInfo(C.bjDay(Date.now()));
+    if (!info) return;
+    const store = loadWeekStore(info);
+    const review = E.reviewOf(result, cues);
+    if (!review || !store.friend) return;
+    store.friend.result = { rank: review.rank, ms: review.ms, at: Date.now() };
+    saveWeekStore();
+  }
+  function eventPrimary(ev) {
+    const ready = !!ev.store.ready, done = !!ev.store.result;
+    if (ev.status === 'closed') return done ? { label: '查看本周复盘', action: () => go('review'), kind: 'primary' } : { label: '本周赛事已结束', action: null, kind: 'disabled' };
+    if (ev.status === 'upcoming') return ready ? { label: '已就绪 · 修改准备', action: openEventPrep, kind: 'primary' } : { label: '报名并准备', action: openEventPrep, kind: 'primary' };
+    if (done) return { label: simulationHome ? '再跑一场' : '查看本周复盘', action: simulationHome ? startEventRace : () => go('review'), kind: 'primary' };
+    if (ready) return { label: '进入本周比赛', action: startEventRace, kind: 'primary' };
+    return { label: '报名并准备', action: openEventPrep, kind: 'primary' };
+  }
+  function eventPage(now) {
+    header('赛事大厅', '每 周 一 赛   /   WEEKLY CUP');
+    const ev = eventInfo(now);
+    if (!ev) return;
+    const y = 88, { info, store, group, track, status, steps } = ev;
+    const ready = !!store.ready, done = !!store.result;
+    rect(20, y, 350, 196, R.lg, '#fdf4e6', B.line);
+    const tag = simulationHome ? (ready ? '已就绪' : '本地模拟赛事') : ready ? '已就绪' : status === 'upcoming' ? '报名中' : status === 'open' ? '开赛中' : '已结束';
+    pill(tag, 34, y + 16, tag === '本地模拟赛事' ? 88 : 58, B.blush, B.pink);
+    const clock = status === 'sim' ? '模拟 · 随时开赛' : status === 'upcoming' ? '距开赛 ' + E.countdown(info.raceAt - now) : status === 'open' ? '进行中 · 剩 ' + E.countdown(info.raceAt + 6 * 3600000 - now) : '本周已结束';
+    text(clock, 354, y + 28, 11, B.dim, true, 'right');
+    text(`第 ${info.weekNo} 周 · ${E.TRACKS[track]}`, 36, y + 56, 19, B.pink, true);
+    text(`周日 20:00 · 12 道 · 约 60 秒 · 场地 ${ev.field}`, 36, y + 78, 11, B.dim);
+    rule(36, y + 90, 354, y + 90, B.line);
+    text(`步数分组 · ${group.name}（本周 ${num(steps)} 步）`, 36, y + 108, 13, B.light, true);
+    text(done ? `本周最佳 · 第 ${store.result.best} 名 · 奖励已发放` : '奖励：训练点 +1 · 点心 ×1（完赛发放）', 36, y + 128, 11, B.dim);
+    const main = eventPrimary(ev);
+    button(main.label, 34, y + 140, 322, 44, main.action, main.kind);
+    button('本地练习赛 · 虚拟对手，不计入赛事', 20, 289, 350, BTN.md, () => { raceMode = 'practice'; result = null; go('race'); });
+    const fy = 341;
+    card(20, fy, 350, 132, R.lg);
+    text(simulationHome ? '好友房 · 本地模拟' : '好友赛 · 线上', 36, fy + 22, FS.h2, B.light, true);
+    if (simulationHome) {
+      const room = store.friend;
+      if (!room) {
+        text('6 位房间码 · 最多 12 人 · 成绩不上传', 36, fy + 46, 11, B.dim);
+        button('创建好友房', 36, fy + 64, 318, 40, createFriendRoom, 'primary');
+      } else {
+        text(`房间码 ${room.code}`, 36, fy + 46, 15, B.pink, true);
+        const left = room.at - now;
+        text(left > 0 ? '距开赛 ' + E.countdown(left) : '已到开赛时间', 354, fy + 46, 11, B.dim, true, 'right');
+        text(`${room.seats.length} / 12 已就绪${room.result ? ` · 上局第 ${room.result.rank} 名` : ''}`, 36, fy + 66, 11, B.dim);
+        button(left > 0 ? '立即开赛' : '进入好友赛', 36, fy + 84, 150, 40, startFriendRace, 'primary');
+        button('解散房间', 196, fy + 84, 158, 40, () => { weekCache.data.friend = null; saveWeekStore(); }, 'outline');
+      }
+    } else {
+      text('通过邀请码参加，名次由服务端结算', 36, fy + 46, 11, B.dim);
+      button('好友赛 · 线上邀请码', 36, fy + 68, 318, 40, () => { eventKind = 'friend'; go('lobby'); }, 'primary');
+    }
+    card(20, 485, 350, 96, R.lg);
+    text(simulationHome ? '线上赛事 · 正式模式可用' : '线上步数赛事', 36, 507, FS.h2, B.light, true);
+    text(simulationHome ? '模拟模式不连接服务，成绩不上传' : '全国赛 / 省赛 / 日赛 · 服务端结算', 36, 529, 11, B.dim);
+    button(simulationHome ? '查看赛事说明' : '进入线上赛事', 36, 543, 318, 38, () => go('lobby'), 'outline');
+    if (done) {
+      card(20, 593, 350, 96, R.lg, '#fdf4e6');
+      text('本周成绩', 36, 615, FS.h3, B.light, true);
+      text(`第 ${store.result.rank} 名 · ${ticks(store.result.ms)}`, 36, 641, 18, B.pink, true);
+      text(`${store.result.field} 位选手 · ${E.TRACKS[store.result.track] || ''}`, 36, 665, 11, B.dim);
+      button('查看复盘', 246, 611, 108, 40, () => go('review'), 'primary');
+    } else {
+      wrap(weekNote || '每周日 20:00 自动开赛；开赛前锁定训练、技能与出招快照。', 20, 593, 350, 18, B.dim, FS.cap);
+    }
+  }
+  function eventPrep() {
+    const ev = eventInfo();
+    if (!ev) return;
+    const { info, group, track, steps } = ev;
+    header('本周赛事 · 赛前准备', `第 ${info.weekNo} 周   /   WEEKLY CUP`);
+    const y = 95;
+    rect(20, y, 350, 158, R.lg, '#f6f0e3', B.line);
+    text(`${E.TRACKS[track]} · ${group.name}`, 36, y + 26, FS.h2, B.light, true);
+    text(`本周 ${num(steps)} 步 · 12 道 · 约 60 秒`, 36, y + 50, FS.sub, B.leaf);
+    text(ev.status === 'sim' ? '模拟赛 · 随时可开赛' : ev.status === 'upcoming' ? `距开赛 ${E.countdown(info.raceAt - Date.now())}` : '比赛进行中', 36, y + 74, FS.sub, B.dim);
+    text(`场地 ${ev.field} · 完赛奖励：训练点 +1 / 点心 ×1`, 36, y + 98, FS.cap, B.dim);
+    const pts = [[36, y + 128], [120, y + 120], [195, y + 124], [270, y + 114], [354, y + 120]];
+    polygon(g, pts.concat([[354, y + 148], [36, y + 148]]), '#e9dfc9');
+    for (let i = 1; i < pts.length; i++) rule(...pts[i - 1], ...pts[i], '#a08a60', 1.7);
+    C.PHASES.forEach((phase, i) => text(phase, 36 + i * 110, y + 142, FS.cap, B.dim));
+    text('01 / 训练能力（比赛时锁定）', 20, 262, FS.body, B.light, true);
+    button(`分配训练点 · 剩余 ${currentTraining().points}`, 20, 279, 350, BTN.md, () => show('training'));
+    choose('02 / 出招时机（指定路段自动释放）', C.PHASES, 20, 341, state.timing, i => { state.timing = i; persist(); });
+    text('03 / 技能加成（按路段自动生效）', 20, 424, FS.body, B.light, true);
+    const bonus = C.skillBonus(state.animal, state.skills) || [0, 0, 0];
+    C.PHASES.forEach((phase, i) => {
+      const x = 20 + i * 118;
+      rect(x, 442, 112, 44, R.md, B.panel, B.line);
+      text(phase, x + 56, 455, FS.cap, B.dim, false, 'center');
+      text(`-${(bonus[i] / 1000).toFixed(2)} 秒`, x + 56, 474, FS.body, B.leaf, true, 'center');
+    });
+    button('锁定并报名', 20, 504, 350, BTN.lg, lockEventEntry, 'primary');
+    button('返回赛事大厅', 20, 566, 350, BTN.md, () => go('event'));
+    wrap('锁定后使用当前训练、技能与出招快照参赛；成绩只保存在本机，不上传。', 20, 622, 350, 18, B.dim, FS.cap);
+  }
+  function reviewPage() {
+    const ev = eventInfo();
+    header('赛事复盘', ev ? `第 ${ev.info.weekNo} 周   /   REVIEW` : 'REVIEW');
+    const r = ev && ev.store.result;
+    const y = 95;
+    if (!r) {
+      rect(20, y, 350, 150, R.lg, B.panel, B.line);
+      text('本周还没有比赛成绩', 195, y + 56, FS.h2, B.light, true, 'center');
+      text('完成一场本周赛事后，这里会给出分段与建议。', 195, y + 88, FS.sub, B.dim, false, 'center');
+      button('返回赛事大厅', 20, y + 168, 350, BTN.lg, () => go('event'), 'primary');
+      return;
+    }
+    card(20, y, 350, 112, R.lg, '#fdf4e6');
+    text(`第 ${r.rank} 名`, 36, y + 36, 30, B.pink, true);
+    text(`用时 ${ticks(r.ms)} · ${r.field} 位选手`, 36, y + 70, FS.sub, B.dim);
+    text(`${E.TRACKS[r.track] || ''} · ${r.at ? C.bjDay(r.at) : ''} · 冠军 ${r.winner ? r.winner.animal : ''}`, 36, y + 92, FS.cap, B.dim);
+    text('分段耗时', 20, 236, FS.h2, B.light, true);
+    (r.splits || []).forEach((ms, i) => {
+      const top = 256 + i * 34, best = (r.winner && r.winner.splits && r.winner.splits[i]) || ms;
+      rect(20, top, 350, 28, R.sm, '#f8f3e8');
+      text(E.PHASES[i], 36, top + 14, FS.sub, B.light, true);
+      text(ticks(ms), 196, top + 14, FS.sub, B.pink, true);
+      text(`冠军 ${ticks(best)}`, 354, top + 14, FS.cap, B.dim, true, 'right');
+    });
+    text('关键事件', 20, 380, FS.h2, B.light, true);
+    if (!r.events || !r.events.length) text('本场没有超越或被攻击的记录。', 36, 406, FS.sub, B.dim);
+    (r.events || []).slice(0, 4).forEach((event, i) => text(`+${(event.at / 1000).toFixed(1)} 秒 · ${event.text}`, 36, 404 + i * 24, FS.sub, B.dim));
+    const sy = 506;
+    card(20, sy, 350, 96, R.lg, '#f6f0e3');
+    text('下周建议', 36, sy + 24, FS.h2, B.light, true);
+    wrap(E.suggestionOf(r), 36, sy + 50, 318, 20, B.dim, FS.sub);
+    button('回看本场', 20, 618, 169, BTN.md, () => { if (ev.store.ready) startRace(ev.store.ready.snapshot, true, 'event'); }, ev.store.ready ? 'primary' : 'disabled');
+    button('返回赛事大厅', 201, 618, 169, BTN.md, () => go('event'));
+    button('重跑本周赛事', 20, 674, 350, BTN.md, openEventPrep);
+  }
   function lobby() {
     if(simulationHome) {
       header('本地模拟赛事','开发模拟 · 不连接网络');
@@ -730,17 +952,23 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     });
     wrap(eventMessage||'赛事由服务端创建和结算；省份自报，不验证地理位置。',20,y+12,350,18,B.dim,FS.cap);
   }
-  const practiceSnapshot=()=>({...C.standardSnapshot({animal:state.animal,mode:state.mode,total:0,noQi:true,train:state.train,timing:state.timing,color:state.color,attributes:C.trainWithSkin(state,currentTraining().attributes),skills:state.skills,laneSeed:Math.floor(Math.random()*4294967296)}),track:trackPreview ?? 0});
-  function startRace(snap, replay=false) {
-    go('race');audio.reset();sound.music('raceIntro');sound.play('riser');stagingCount=0;gunFired=false;chargeStarted=false;result=C.race(snap);cues=C.overtakeCues(result);plan=cameraPlan(result);dialogue=dialoguePlan(result,plan);started=Date.now();awardsAt=0;scroll=0;isReplay=replay;
+  const practiceSnapshot = () => snapshotFor(null);
+  function startRace(snap, replay = false, mode = 'practice') {
+    raceMode = mode; raceSeek = null; lastYouRank = 0; rankGlow = 0;
+    go('race'); audio.reset(); sound.music('raceIntro'); sound.play('riser'); stagingCount = 0; gunFired = false; chargeStarted = false; result = C.race(snap); cues = C.overtakeCues(result); plan = cameraPlan(result); dialogue = dialoguePlan(result, plan); started = Date.now(); awardsAt = 0; scroll = 0; isReplay = replay;
   }
-  function finishRace(now=Date.now()) {
-    if(!started)return;
-    started=0;awardsAt=now;scroll=0;audio.stop();sound.music(null);sound.play('victory');sound.music('menu',1600);
-    if(!isReplay) { state.replay[result.snapshot.mode]=result.snapshot;persist(); }
+  function finishRace(now = Date.now()) {
+    if (!started) return;
+    started = 0; awardsAt = now; scroll = 0; raceSeek = null; audio.stop(); sound.music(null); sound.play('victory'); sound.music('menu', 1600);
+    if (!isReplay) {
+      state.replay[result.snapshot.mode] = result.snapshot; persist();
+      if (raceMode === 'event') recordEventResult();
+      else if (raceMode === 'friend') recordFriendResult();
+    }
   }
   function raceSetup() {
-    const y=95;
+    if (raceMode === 'event') { eventPrep(); return; }
+    const y = 95;
     header('星岭练习赛','离 线 赛 道   /   PRACTICE');
     rect(20,y,350,152,R.lg,'#f6f0e3',B.line);
     text('五景随机 / 本地固定种子',36,y+26,FS.h2,B.light,true);
@@ -802,14 +1030,21 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       polygon(g,[[bubble.anchorX-4,bubble.y+bubble.h-1],[bubble.anchorX+4,bubble.y+bubble.h-1],[bubble.anchorX,bubble.anchorY]],'#ffffff');
     }
     rect(10,10,370,panelH,16,'#fffffff4');
-    const event=isReplay?'本地练习赛 · 回放':'本地练习赛 · 虚拟对手';
+    const event=isReplay?`${raceMode==='event'?'本周赛事':raceMode==='friend'?'好友房':'本地练习赛'} · 回放`:raceMode==='event'?'本周赛事 · 虚拟对手':raceMode==='friend'?'好友房 · 本地模拟':'本地练习赛 · 虚拟对手';
     text(event,19,20,11,B.light,true);
     const segment=staging?'即将发令 / 计时未开始':you.phase===3?'你已冲线':`第 ${you.phase+1} 段 / ${C.PHASES[you.phase]}`;
     text(segment,294,20,11,B.dim,true,'right');
     text(ticks(Math.min(elapsed,result.duration)),371,20,15,B.light,true,'right');
+    const youRank=order.findIndex(q=>q.runner.id==='you')+1;
+    if(lastYouRank && youRank<lastYouRank && elapsed>0) rankGlow=Date.now();
+    lastYouRank=youRank;
+    const glow=Date.now()-rankGlow<700;
     display.forEach((q,i)=>{
       const x=18+(i%6)*60, y=29+Math.floor(i/6)*19, w=55, h=16;
-      if(q.runner.id==='you')rect(x-2,y-2,w+4,h+4,14,'#e5abc4');
+      if(q.runner.id==='you'){
+        if(glow)rect(x-5,y-5,w+10,h+10,16,'#f2cd74cc');
+        rect(x-2,y-2,w+4,h+4,14,'#e5abc4');
+      }
       rect(x,y,w,h,14,runnerInk(q.runner));
       text(`${q.number}  ${q.runner.animal}`,x+w/2,y+h/2,11,'#fff',true,'center');
     });
@@ -818,6 +1053,9 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     for(const u of [1/3,2/3]) ellipse(g,90+200*u,progressY,2,2,'#ffffffcc');
     ellipse(g,90+200*you.progress,progressY,4,4,'#466a55');
     text(Math.floor(you.progress*100)+'%',371,progressY,11,'#46624c',true,'right');
+    // 进度条可拖动回看：拖动时冻结画面，松手后从该位置继续。
+    const seekBase=hitX+90*hitScale, seekSpan=200*hitScale;
+    seekZone={x:seekBase-10*hitScale,y:(progressY-14)*hitScale,w:seekSpan+20*hitScale,h:32*hitScale,at:vx=>clamp((vx-seekBase)/seekSpan)};
     const y=panelH+13;
     button('跳过 ›',300,y,80,37,()=>finishRace(),'outline',FS.h3);
     button(audio.isMuted()?'音效关':'音效开',300,y+45,80,37,()=>{audio.setMuted(!audio.isMuted());try {wx.setStorageSync('zodiac-audio-muted',audio.isMuted());} catch (_) {}},'outline',FS.h3);
@@ -906,28 +1144,32 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       text('一起庆祝！',195,top+70,13,'#000000',true,'center');
     }
     button('查看完整排名',20,view-118,350,49,()=>{awardsAt=0;scroll=0;},'primary');
-    button('重播本场',20,view-58,168,44,()=>startRace(result.snapshot,true));
-    button('查看赛后战报',202,view-58,168,44,()=>go('report'));
+    button('重播本场',20,view-58,168,44,()=>startRace(result.snapshot,true,raceMode));
+    button(raceMode==='event'?'本周复盘':'查看赛后战报',202,view-58,168,44,()=>raceMode==='event'?go('review'):go('report'));
     hitScale=1;hitX=0;g.restore();
   }
   const pHex = n => Math.round(n*255).toString(16).padStart(2,'0');
   function raceView(now) {
     if(!result){raceSetup();return;}
-    if(started){grassRace(now-started-C.START_WINDOW);return;}
+    if(started){grassRace(raceSeek!==null?raceSeek:now-started-C.START_WINDOW);return;}
     if(awardsAt){podium(now);return;}
-    const y=95;
-    header('星岭练习赛',isReplay?'回放结算 / 同一快照':'练习赛 / 完赛');
+    const y=95, isEvent=raceMode==='event';
+    header(isEvent?'本周赛事':raceMode==='friend'?'好友房':'星岭练习赛',isReplay?'回放结算 / 同一快照':isEvent?'赛事 / 完赛':raceMode==='friend'?'好友房 / 完赛':'练习赛 / 完赛');
     card(20,y,350,126,R.lg,'#fdf4e6');
     const snap=result.snapshot;
     draw(304,y+58,100,snap.animal,undefined,snap.color);
     text(`${snap.animal} · ${palette(snap.animal,snap.color).label}`,36,y+28,20,B.pink,true);
     text(`快照 · ${snap.attributes?(snap.version===2?'六项能力':'五项能力'):C.TRAIN[snap.train]} / ${C.PHASES[snap.timing]}出招`,36,y+61,FS.body,B.light,true);
     text(`${result.runners.length} 个参赛生肖`,36,y+88,FS.sub,B.dim);
-    button('重播同一快照',20,y+137,169,BTN.md,()=>startRace(snap,true),'primary');
-    button('调整训练',201,y+137,169,BTN.md,()=>{result=null;scroll=0;});
+    button('重播同一快照',20,y+137,169,BTN.md,()=>startRace(snap,true,raceMode),'primary');
+    button(isEvent?'修改准备':'调整训练',201,y+137,169,BTN.md,()=>{result=null;scroll=0;});
     button('再看颁奖',20,y+191,169,BTN.md,()=>{awardsAt=Date.now();scroll=0;});
-    button('查看赛后战报',201,y+191,169,BTN.md,()=>go('report'),'blue');
-    standings(result,y+260);
+    button('查看赛后战报',201,y+191,169,BTN.md,()=>go('report'));
+    if(isEvent) {
+      button('查看本周复盘',20,y+245,350,BTN.md,()=>go('review'),'primary');
+      button('返回赛事大厅',20,y+299,350,BTN.md,()=>go('event'));
+      standings(result,y+360);
+    } else standings(result,y+260);
   }
   function report() {
     const s=state.replay[state.mode], y=95;
@@ -1314,7 +1556,13 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     if(page==='records') return 363+C.SEASON_DAYS*52;
     if(page==='codex') return 412+learnedHeight()+38+Math.max(110,64+state.lineage.length*54)+298;
     if(page==='lobby') return ranking?Math.max(520,487+ranking.results.length*42):Math.max(550,500+(eventKind==='friend'?50:0)+events.filter(e=>e.kind===eventKind).length*117);
-    if(page==='race') return result?(started||awardsAt?H:95+285+result.runners.length*27):624;
+    if(page==='event') return 730;
+    if(page==='review') return 752;
+    if(page==='race') {
+      if(!result) return raceMode==='event'?700:624;
+      if(started||awardsAt) return H;
+      return raceMode==='event'?95+360+result.runners.length*27+24:95+285+result.runners.length*27;
+    }
     return state.replay[state.mode]?95+227+C.fieldSize(state.replay[state.mode].field)*27:332;
   }
   function setScroll(next) {
@@ -1327,11 +1575,11 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     const now=Date.now();
     finishExercise(now);
     if(S.advance(simulation,now)) {updateSimulationTraining();saveSimulation();}
-    if(started&&canSettle(result,now-started-C.START_WINDOW))finishRace(started+C.START_WINDOW+result.duration+FINISH_HOLD);
+    if(started&&raceSeek===null&&canSettle(result,now-started-C.START_WINDOW))finishRace(started+C.START_WINDOW+result.duration+FINISH_HOLD);
     const view=Math.max(0,H-(fullPage()?0:NAV));
     if(page==='loading' && introStart===null) introStart=now;
     if(page==='loading' && now-introStart>=2000) go('login');
-    hits=[];wheelZones=[];sliderZones=[];g.setTransform(dpr,0,0,dpr,0,0);
+    hits=[];wheelZones=[];sliderZones=[];seekZone=null;g.setTransform(dpr,0,0,dpr,0,0);
     g.fillStyle=page==='loading'?'#000':B.bg;
     g.fillRect(0,0,width,height);
     g.save();g.translate(dx,dy);g.scale(scale,scale);
@@ -1351,6 +1599,8 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     }
     else if(page==='records') records();
     else if(page==='lobby') lobby();
+    else if(page==='event') eventPage(now);
+    else if(page==='review') reviewPage();
     else if(page==='race') raceView(now);
     else if(page==='codex') codex();
     else report();
@@ -1405,13 +1655,16 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       audio.unlock();sound.unlock();
       const vx=(x-dx)/scale, vy=(y-dy)/scale;
       const slider=sliderZones.find(s=>vx>=s.x&&vx<=s.x+s.w&&vy>=s.y&&vy<=s.y+s.h);
-      gesture={x,y,origin:modal?modalScroll:scroll,canScroll:!!modal||fullPage()||(y-dy)/scale<H-NAV,moved:false,wheel:findWheel(x,y),slider};
+      const seek=!slider&&started&&seekZone&&vx>=seekZone.x&&vx<=seekZone.x+seekZone.w&&vy>=seekZone.y&&vy<=seekZone.y+seekZone.h?seekZone:null;
+      gesture={x,y,origin:modal?modalScroll:scroll,canScroll:!!modal||fullPage()||(y-dy)/scale<H-NAV,moved:false,wheel:findWheel(x,y),slider,seek};
       if(slider) slider.set(slider.at(vx));
+      else if(seek&&result) raceSeek=clamp(seek.at(vx))*result.duration;
     },
     touchMove(x,y) {
       if(!gesture) return;
       if(Math.hypot(x-gesture.x,y-gesture.y)>7) gesture.moved=true;
       if(gesture.slider) { gesture.slider.set(gesture.slider.at((x-dx)/scale));return; }
+      if(gesture.seek) { if(result) raceSeek=clamp(gesture.seek.at((x-dx)/scale))*result.duration; return; }
       if(gesture.moved && gesture.wheel) {
         const w=gesture.wheel, delta=Math.round((gesture.y-y)/scale/(w.isYear?24:44));
         if(delta || gesture.wheelApplied) { gesture.wheelApplied=true;w.choose(Math.max(w.min,Math.min(w.max,w.base+delta))); }
@@ -1420,10 +1673,14 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     touchEnd(x,y) {
       if(!gesture) return;
       if(gesture.slider) { saveAudio();gesture=null;return; }
+      if(gesture.seek) {
+        if(result&&raceSeek!==null) started=Date.now()-C.START_WINDOW-Math.max(0,Math.min(result.duration,raceSeek));
+        raceSeek=null;gesture=null;return;
+      }
       if(!gesture.moved && Math.hypot(x-gesture.x,y-gesture.y)<=7) tap(x,y);
       gesture=null;
     },
-    touchCancel() { gesture=null; }
+    touchCancel() { raceSeek=null;gesture=null; }
   };
 }
 let fontFamily='"PingFang SC", "Microsoft YaHei", sans-serif';
@@ -2979,6 +3236,127 @@ function layoutDialogue(events,scene,time,width,top,bottom) {
   return placed;
 }
 module.exports={dialoguePlan,layoutDialogue};
+  },
+  './week-event': (module, require) => {
+// 每周赛事：按北京时间自然周计算开赛时间、步数分组、好友房与赛后复盘文案。
+// 只做纯计算，不读写存储、不依赖界面，便于单独测试。
+const DAY = 86400000;
+const TRACKS = ['晨露草原', '苔石小径', '竹林赛道', '溪谷青青', '果岭草坪'];
+const PHASES = ['起跑', '坡道', '冲刺'];
+const GROUPS = [
+  { name: '热身组', min: 0, max: 2999 },
+  { name: '轻步组', min: 3000, max: 5999 },
+  { name: '日常组', min: 6000, max: 8999 },
+  { name: '活跃组', min: 9000, max: 11999 },
+  { name: '疾行组', min: 12000, max: Infinity }
+];
+const pad = n => String(n).padStart(2, '0');
+function dateMs(day) {
+  const ms = Date.parse(day + 'T00:00:00.000Z');
+  return Number.isFinite(ms) ? ms : NaN;
+}
+function shift(day, n) {
+  const ms = dateMs(day);
+  return Number.isFinite(ms) ? new Date(ms + n * DAY).toISOString().slice(0, 10) : null;
+}
+function weekStart(day) {
+  const ms = dateMs(day);
+  if (!Number.isFinite(ms)) return null;
+  return shift(day, -((new Date(ms).getUTCDay() + 6) % 7));
+}
+function isoWeek(start) {
+  const d = new Date(dateMs(start));
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 3);
+  const first = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  first.setUTCDate(first.getUTCDate() - ((first.getUTCDay() + 6) % 7) + 3);
+  return 1 + Math.round((d - first) / (7 * DAY));
+}
+// 周一为一周开始；比赛固定在周日北京时间 20:00（UTC 12:00）。
+function weekInfo(day) {
+  const start = weekStart(day);
+  if (!start) return null;
+  const sunday = shift(start, 6);
+  return { key: start, start, sunday, raceAt: dateMs(sunday) + 12 * 3600000, weekNo: isoWeek(start), year: Number(start.slice(0, 4)) };
+}
+// 赛道与场地状态都由周次稳定推导，同一周内保持一致。
+function trackIndex(key) {
+  let hash = 7;
+  for (const ch of String(key || '')) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return hash % TRACKS.length;
+}
+function fieldState(key) {
+  let hash = 11;
+  for (const ch of String(key || '')) hash = (hash * 17 + ch.charCodeAt(0)) >>> 0;
+  return hash % 3 === 0 ? '稍重' : hash % 3 === 1 ? '良' : '绝好';
+}
+function groupFor(steps) {
+  const n = Math.max(0, Math.round(Number(steps) || 0));
+  return GROUPS.find(group => n >= group.min && n <= group.max) || GROUPS[0];
+}
+function weeklySteps(days, key) {
+  if (!days || !key) return 0;
+  let total = 0;
+  for (let i = 0; i < 7; i++) {
+    const value = days[shift(key, i)];
+    if (Number.isSafeInteger(value) && value > 0) total += value;
+  }
+  return total;
+}
+function statusAt(now, raceAt, window = 6 * 3600000) {
+  if (!Number.isFinite(raceAt)) return 'closed';
+  if (now < raceAt) return 'upcoming';
+  return now < raceAt + window ? 'open' : 'closed';
+}
+function countdown(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  if (s < 3600) return pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  return d > 0 ? `${d} 天 ${h} 小时` : `${h} 小时 ${m} 分`;
+}
+function roomCode(seed) {
+  const base = Number.isFinite(seed) ? Math.abs(Math.floor(seed)) : Math.floor(Math.random() * 1e9);
+  return String(100000 + (base % 900000));
+}
+// 把一场比赛结果压缩成可保存的复盘数据（只保留数字、生肖与短文本）。
+function reviewOf(result, cues = []) {
+  const ranks = (result && result.ranks) || [];
+  const you = ranks.find(r => r.id === 'you');
+  if (!you) return null;
+  const winner = ranks[0] || you;
+  const attacks = ((result && result.attacks) || []).filter(a => a.attacker === 'you' || a.target === 'you');
+  const received = attacks.filter(a => a.target === 'you').length;
+  const events = [];
+  for (const cue of cues) events.push({ at: cue.at, text: cue.count > 1 ? `超越 ${cue.count} 位选手` : `超越「${cue.animal}」` });
+  for (const attack of attacks) {
+    const other = (result.runners || []).find(r => r.id === (attack.attacker === 'you' ? attack.target : attack.attacker));
+    if (!other) continue;
+    events.push({ at: attack.at, text: attack.attacker === 'you' ? `气性攻击「${other.animal}」· 对手延误 0.6 秒` : `被「${other.animal}」气性攻击 · 延误 0.6 秒` });
+  }
+  events.sort((a, b) => a.at - b.at);
+  return {
+    rank: ranks.findIndex(r => r.id === 'you') + 1,
+    ms: you.ms,
+    splits: (you.splits || []).slice(0, 3),
+    winner: { animal: winner.animal, ms: winner.ms, splits: (winner.splits || []).slice(0, 3) },
+    field: ranks.length,
+    attacks: received,
+    made: attacks.length - received,
+    events: events.slice(0, 6),
+    gap: Math.max(0, you.ms - winner.ms)
+  };
+}
+// 复盘建议：先解释输在哪一段，再给出下周可执行的一步。
+function suggestionOf(review) {
+  if (!review) return '';
+  if (review.rank === 1) return '本周夺冠：保持当前训练分配，下周可以尝试更高分组或换一条赛道。';
+  if (review.attacks >= 2) return `本周被气性攻击 ${review.attacks} 次，约损失 ${(review.attacks * 0.6).toFixed(1)} 秒；可提升气性，或把出招时机改到更稳的路段。`;
+  const gaps = (review.splits || []).map((value, i) => value - (((review.winner || {}).splits || [])[i] ?? value));
+  let worst = 0;
+  gaps.forEach((gap, i) => { if (gap > gaps[worst]) worst = i; });
+  if (gaps[worst] > 250) return `${PHASES[worst]}段比冠军慢 ${(gaps[worst] / 1000).toFixed(2)} 秒，建议把出招时机改到「${PHASES[worst]}」，并优先训练${['耐力', '力量', '速度'][worst]}。`;
+  return `整体落后冠军 ${Math.max(0.01, review.gap / 1000).toFixed(2)} 秒，差距不大；保持分配，下周换一条赛道再试。`;
+}
+module.exports = { DAY, TRACKS, PHASES, GROUPS, dateMs, shift, weekStart, weekInfo, trackIndex, fieldState, groupFor, weeklySteps, statusAt, countdown, roomCode, reviewOf, suggestionOf };
   },
   './art': (module, require) => {
 const eyes = require('./eyes');
