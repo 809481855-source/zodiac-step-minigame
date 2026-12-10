@@ -11,6 +11,7 @@ const E = require('./week-event');
 const BOTS = require('./week-bots');
 const S = require('./simulation');
 const { sprite, ellipse, diamond, polygon, palette } = require('./art');
+const { drawSportIcon } = require('./sports-art');
 const W = 390, KEY = 'zodiac-five-days-v1', NAV = 68;
 const B = {
   bg:'#fbf6ef', panel:'#fff', line:'#ece1d2', light:'#3b3125', dim:'#6b5c48', faint:'#7c6d5a',
@@ -30,7 +31,6 @@ const fmtClock = ms => {
 };
 const num = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const snackIcons=['🥕','🍎','🍌','🎃','🍐','🍊','🍓','🍠','🧊','🍰','🥣','🍱','🍪','🌿'];
-const sportIcons={篮球:'🏀',羽毛球:'🏸',足球:'⚽',乒乓球:'🏓',游泳:'🏊',跑步:'🏃',快走:'🚶',骑行:'🚴',跳绳:'🪢',瑜伽:'🧘',健身操:'🤸',力量训练:'🏋️',爬山:'⛰️',网球:'🎾',排球:'🏐',舞蹈:'💃',滑冰:'⛸️',徒步:'🥾'};
 const feedDuration=4500, feedBubbleStart=750;
 const trackPreview=(()=>{try{const m=/[?&]track=(\d+)/.exec((globalThis.location&&globalThis.location.search)||'');return m?Math.min(4,Math.max(0,Number(m[1]))):null;}catch(_){return null;}})();
 /* ===== 开发者模式（上线前删除） =====
@@ -1281,7 +1281,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
         if(sel) rect(x+2,yy+2,cardW-4,cardH-4,R.lg-2,'#fffdf6',B.blush);
         text(sport,x+14,yy+30,FS.h3,sel?B.pink:B.light,true);
         wrap(tips[i],x+14,yy+52,cardW-28,16,B.dim,FS.cap);
-        text(sportIcons[sport]||'🏅',x+cardW/2,yy+118,44,B.light,false,'center');
+        drawSportIcon(g,sport,x+cardW/2-22,yy+80,44);
         rect(x+14,yy+cardH-38,60,26,13,sel?B.pink:'#f5ecdc');
         text(sel?'已选':'选择',x+44,yy+cardH-25,FS.cap,sel?'#fff':B.dim,true,'center');
         const first=Math.max(top,yy-modalScroll), last=Math.min(end,yy+cardH-modalScroll);

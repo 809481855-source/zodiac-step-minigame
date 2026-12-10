@@ -13,19 +13,14 @@ const pagesScript = path.join(root, 'web', 'game.js');
 const readSource = name => fs.readFileSync(path.join(root, name), 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trimEnd();
 const modules = ['ui', 'core', 'skins', 'simulation', 'race-motion', 'race-camera', 'race-track', 'race-audio', 'audio', 'race-dialogue', 'week-event', 'week-bots', 'art', 'coats', 'eyes', 'new-years', 'werun', 'competition', 'sports-art'];
 const zodiacIds = () => require('../src/art').IDS;
-const sportIds = () => Object.values(require('../src/sports-art').SPORTS_ART);
 // 线上资源优先用 WebP（约为 PNG 的 1/5），缺图时回退 PNG。
 const assetUrl = (dir, id) => {
   const webp = id + '.webp';
   return fs.existsSync(path.join(root, dir, webp)) ? `${dir}/${webp}` : `${dir}/${id}.png`;
 };
-const dataUrl = (dir, id) => {
-  const file = fs.existsSync(path.join(root, dir, id + '.webp')) ? path.join(root, dir, id + '.webp') : path.join(root, dir, id + '.png');
-  return 'data:image/' + (file.endsWith('.webp') ? 'webp' : 'png') + ';base64,' + fs.readFileSync(file).toString('base64');
-};
 // 离线版必须逐字节内联原始 PNG：网页版和原生版共用同一份美术。
 const pngDataUrl = (dir, id) => 'data:image/png;base64,' + fs.readFileSync(path.join(root, dir, id + '.png')).toString('base64');
-function bundle(assets, sports) {
+function bundle(assets) {
   const factories = modules.map(name => `  './${name}': (module, require) => {\n${readSource('src/' + name + '.js')}\n  },`).join('\n');
   return `(() => {
 'use strict';
@@ -34,7 +29,7 @@ ${factories}
 };
 const cache = Object.create(null);
 const PNGS = ${JSON.stringify(assets)};
-const SPORTS_PNGS = ${JSON.stringify(sports)};
+const SPORTS_PNGS = {}; // 运动图标改为矢量绘制，空表只用于兼容旧入口参数
 function load(name) {
   if (cache[name]) return cache[name].exports;
   if (!Object.prototype.hasOwnProperty.call(factories, name)) throw new Error('Unknown module: ' + name);
@@ -65,10 +60,7 @@ function fill(template, marker, value, label) {
   return template.replace(marker, () => value);
 }
 function build() {
-  const script = bundle(
-    Object.fromEntries(zodiacIds().map(id => [id, pngDataUrl('assets/zodiac', id)])),
-    Object.fromEntries(sportIds().map(id => [id, pngDataUrl('assets/sports', id)]))
-  );
+  const script = bundle(Object.fromEntries(zodiacIds().map(id => [id, pngDataUrl('assets/zodiac', id)])));
   // Prevent HTML's parser from interpreting embedded JS as script tags or HTML comments.
   if (/<\/?script\b|<!--/i.test(script)) throw new Error('HTML-sensitive token in inline JavaScript.');
   const font = fs.readFileSync(path.join(root, 'assets/fonts/GenKiGothic-Subset.ttf')).toString('base64');
@@ -80,10 +72,7 @@ function build() {
 }
 // 线上版：脚本与资源分离，首屏只下载几 KB 外壳即可显示加载界面。
 function buildSite() {
-  const script = bundle(
-    Object.fromEntries(zodiacIds().map(id => [id, assetUrl('assets/zodiac', id)])),
-    Object.fromEntries(sportIds().map(id => [id, assetUrl('assets/sports', id)]))
-  );
+  const script = bundle(Object.fromEntries(zodiacIds().map(id => [id, assetUrl('assets/zodiac', id)])));
   const fontCss = '@font-face { font-family: "GenKiGothic"; src: url(assets/fonts/GenKiGothic-Subset.ttf) format("truetype"); font-display: swap }';
   let html = readSource('tools/site.html');
   html = fill(html, '/* INLINE_FONT */', fontCss, 'web font marker');

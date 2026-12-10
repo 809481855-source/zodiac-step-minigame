@@ -40,8 +40,7 @@
 - `assets/zodiac/` 包含用户原画的 12 张透明 PNG，字节和原始文件一致，使用稳定 ID：`rat / ox / tiger / rabbit / dragon / snake / horse / goat / monkey / rooster / dog / pig`。
 - 领养、换色、营地、图鉴、练习赛与战报／回放共用同一套原画。选色时固定为同一个原画姿势，原色直接画 PNG；其他配色在 OKLab 空间按生肖分区调整毛、鳞、腹甲等材质的明度与色相，保留五官、轮廓和未换色的饰物。首次使用时生成离屏图，最多缓存 16 个变体（容纳完整的 12 生肖图鉴和选色预览）。营地眨眼使用各自眼周的颜色；战报与回放读取赛时锁定的配色。
 - 微信入口从包内 `assets/zodiac` 加载；构建工具将同一套 PNG 嵌入 `双击试玩.html`。请不要把源 PSD、重复投影或界面参考图放进运行包。
-- 运动列表插图由 [OpenMoji](https://openmoji.org/) 设计，使用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)；原图未修改，显示时缩放。素材来源、许可全文和说明见 `assets/sports/`，素材按原样提供、不提供保证。跳绳、健身操、徒步分别以工具、体操、徒步靴示意。
-- 微信加载 `assets/sports/` 本地图，浏览器构建将相同文件嵌入 HTML；`src/sports-art.js` 在入口包装 Canvas 文本绘制，识别列表的运动标签并绘图，未修改 `ui.js` 或 `core.js`。运行 `node tools/fetch-sports-art.js` 可重新下载固定版本素材。
+- 运动列表图标由 `src/sports-art.js` 用 Canvas 路径自绘（18 个项目各一套，100×100 坐标系按需缩放），不依赖图片文件、不引用任何第三方素材，因此也不需要随包携带许可与署名；图标随 DPR 保持清晰，微信包、网页版和离线版表现一致。
 - 背景音乐与交互音效由 `src/audio.js` 用 WebAudio 实时合成，不使用任何音频文件（单文件试玩与微信包都无需额外素材）：营地与各页循环「游戏音乐」；比赛采用三段式原创欧陆节拍改编——起跑上扬音 + 倒计时（`raceIntro`，只有鼓与贝斯）→ 发令枪落点砸镲并进入主段（`race`，158 BPM，四拍底鼓 + 反拍贝斯 + 反拍和弦扫弦 + 十六分琶音）→ 进入冲刺冲锋镜头时镲片过门并切到高潮段（`raceCharge`，176 BPM、整体升两个半音、八分踩镲与高八度叠音）→ 冲线切歌播放结算庆祝旋律。菜单、比赛主段与高潮段均为原创旋律，只借鉴该曲风的编曲语言。营地菜单 →「音量设置」用两条滑块分别调节音乐与音效，数值保存在 `zodiac-audio-music` / `zodiac-audio-sfx`，首次触摸后才创建音频上下文（遵循浏览器自动播放限制），切后台自动挂起。
 - 界面字体使用 [思源柔黑 GenKiGothic](https://github.com/ButTaiwan/genyog-font)（思源黑体的圆角版，SIL OFL 1.1 免费商用），文件为 `assets/fonts/GenKiGothic-Subset.ttf`，已按游戏源码实际用字做子集化（约 237 KB，呈 CFF 转为 TrueType 轮廓）。微信入口用 `wx.loadFont` 加载后通过 `setFontFamily` 生效；浏览器构建把字体以 base64 内联进 `双击试玩.html` 的 `@font-face`。改动界面文案后运行 `py -3 tools/subset-font.py <GenKiGothic2TC-R.otf>`（源文件见 genyog-font 的 `GenKiGothic2TC-otf.zip`）重新生成子集，否则新字会回退到系统字体。
 
