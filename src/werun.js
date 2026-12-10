@@ -6,10 +6,22 @@ const ERROR = {
   NO_TODAY: '微信运动没有返回今天的累计记录，请稍后重试。', PAYLOAD: '微信运动数据校验失败，请稍后重试。',
   LOGIN: '微信登录凭证无效，请重新同步。', UNAVAILABLE: '微信运动服务暂不可用。'
 };
+// 微信运动属于隐私接口：2023 年后需先让用户同意《用户隐私保护指引》，
+// 否则 getWeRunData 在真机会直接失败。旧基础库没有该能力时跳过。
+async function ensurePrivacy(wx) {
+  if (typeof wx.getPrivacySetting !== 'function') return;
+  let setting;
+  try { setting = await wxCall(wx, 'getPrivacySetting', {}); } catch (_) { return; }
+  if (!setting || !setting.needAuthorization) return;
+  if (typeof wx.requirePrivacyAuthorize !== 'function') throw Error('未同意隐私保护指引，无法读取微信运动。');
+  try { await wxCall(wx, 'requirePrivacyAuthorize', {}); }
+  catch (_) { throw Error('未同意隐私保护指引，无法读取微信运动。'); }
+}
 async function syncWeRun(wx, endpoint) {
   if (!/^https:\/\//i.test(endpoint || '')) throw Error('尚未配置 HTTPS 运动服务。');
   const required = ['login', 'getSetting', 'authorize', 'getWeRunData', 'request'];
   if (required.some(key => typeof wx[key] !== 'function')) throw Error('当前环境不支持微信运动，尚未同步。');
+  await ensurePrivacy(wx);
   let scope;
   try {
     scope = (await wxCall(wx, 'getSetting', {})).authSetting || {};

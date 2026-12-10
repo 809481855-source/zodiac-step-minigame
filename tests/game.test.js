@@ -398,6 +398,20 @@ test('Client awaits login before getWeRunData and will not sync denied authoriza
   calls.length=0;wx.authorize=args=>args.fail();
   await assert.rejects(syncWeRun(wx,'https://game.example/werun/sync'),/未授权/);assert.deepEqual(calls,['getSetting']);
 });
+test('Client asks for privacy agreement before reading WeRun when needed', async () => {
+  const calls=[];
+  const wx={};
+  const rets={getPrivacySetting:{needAuthorization:true},requirePrivacyAuthorize:{},getSetting:{authSetting:{}},authorize:{},login:{code:'fixture'},getWeRunData:{encryptedData:'bits',iv:'iv'},request:{statusCode:200,data:{source:'wechat'}}};
+  for(const [k,ret] of Object.entries(rets)) wx[k]=args=>{calls.push(k);args.success(ret);};
+  await syncWeRun(wx,'https://game.example/werun/sync');
+  assert.deepEqual(calls,['getPrivacySetting','requirePrivacyAuthorize','getSetting','authorize','login','getWeRunData','request']);
+  calls.length=0;wx.getPrivacySetting=args=>{calls.push('getPrivacySetting');args.success({needAuthorization:false});};
+  await syncWeRun(wx,'https://game.example/werun/sync');
+  assert.ok(!calls.includes('requirePrivacyAuthorize'));
+  wx.getPrivacySetting=args=>{calls.push('getPrivacySetting');args.success({needAuthorization:true});};
+  wx.requirePrivacyAuthorize=args=>{calls.push('requirePrivacyAuthorize');args.fail();};
+  await assert.rejects(syncWeRun(wx,'https://game.example/werun/sync'),/隐私保护指引/);
+});
 const mockCanvas = () => {
   const labels=[], pictures=[], fills=[], stack=[];
   let tx=0,ty=0,s=1,clipY=[0,Infinity],area;
@@ -746,15 +760,15 @@ test('皮肤与签到弹框内容不越界，区块间距一致', () => {
   assert.ok(Math.max(...ys('返回皮肤列表'))-Math.max(...gain)>=10,'获取途径与按钮过近');
   const c=session({raw:realSave(8000,{animal:'狗'})});
   c.click('签到');
-  assert.ok(lastOf(c.labels,'每 7 天一轮')+18<=bottomOf(434),'签到说明越界');
+  assert.ok(lastOf(c.labels,'每 7 天一轮')+18<=bottomOf(436),'签到说明越界');
 });
 
 test('营地签到按钮打开七日签到，第七天发放稀有皮肤', () => {
   const s=session({raw:realSave(8000,{animal:'狗',checkin:{index:6,last:'2000-01-01'}})});
   s.click('签到');
   assert.ok(s.has('每日签到'));
-  assert.ok(s.has('第 7 / 7 天 · 今日可签到'));
-  s.click('今日签到');
+  assert.ok(s.has('第 7 / 7 天 · ')&&s.has('今日可签到'));
+  s.click('签到领取奖励');
   assert.ok(s.labels.some(l=>l.text.includes('第 7 天大奖：狗·')));
   assert.equal(s.saved().skins.length,1);
   assert.equal(s.saved().checkin.index,0);
@@ -762,7 +776,7 @@ test('营地签到按钮打开七日签到，第七天发放稀有皮肤', () =>
 });
 test('签到第一天发点心，且当天不能重复签', () => {
   const s=session({raw:realSave(8000,{animal:'狗'})});
-  s.click('签到');s.click('今日签到');
+  s.click('签到');s.click('签到领取奖励');
   assert.ok(s.labels.some(l=>l.text.includes('第 1 天签到成功')));
   assert.equal(s.saved().snacks[C.SNACKS[0]],1);
   assert.ok(s.has('今日已签到'));

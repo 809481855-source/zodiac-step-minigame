@@ -40,7 +40,7 @@ test('解锁前保持静默，解锁后按音量开始排程背景音乐，停�
   assert.equal(made.osc.length,0,'没有用户手势时不能播放');
   engine.unlock();
   assert.equal(ctx.state,'running');
-  assert.deepEqual(made.gain.map(node=>node.gain.value),[.85,.2,.6],'主通道与两条总线使用各自音量');
+  assert.deepEqual(made.gain.slice(0,3).map(node=>node.gain.value),[.85,.2,.6],'主通道与两条总线使用各自音量');
   await wait(220);
   assert.ok(made.osc.length>0,'解锁后应排程音乐音符');
   const played=made.osc.length;
@@ -65,6 +65,28 @@ test('比赛音乐与菜单音乐是两段不同的循环',async()=>{
   assert.ok(made.osc.length>raceNotes,'切换曲目后继续排程新的音乐');
   engine.pause();
   assert.equal(ctx.state,'suspended','切后台时挂起音频');
+});
+
+test('冲锋阶段切到高潮段：曲目更快更密，并有镲片过门与起跑上扬音',async()=>{
+  const {ctx,made}=fixture();
+  const engine=createAudioEngine(()=>ctx);
+  engine.unlock();
+  engine.music('race');
+  ctx.currentTime=1.2;
+  await wait(150);
+  const before=made.osc.length;
+  engine.music('raceCharge');
+  ctx.currentTime=1.4;
+  await wait(150);
+  assert.ok(made.osc.length>before,'高潮段继续排程音符');
+  // 高潮段每步都带八分音符踩镲，会把噪声通道也排满
+  assert.ok(made.noise.length>0,'高潮段应有鼓组噪声');
+  const noiseBefore=made.noise.length;
+  engine.play('crash');
+  assert.ok(made.noise.length>noiseBefore,'进入冲锋要有镲片过门');
+  engine.play('riser');
+  assert.ok(made.noise.length>noiseBefore+1,'起跑前需要有上扬音');
+  engine.pause();
 });
 
 test('交互音效、枪声与结算音效都会实际发声',()=>{

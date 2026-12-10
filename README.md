@@ -42,7 +42,7 @@
 - 微信入口从包内 `assets/zodiac` 加载；构建工具将同一套 PNG 嵌入 `双击试玩.html`。请不要把源 PSD、重复投影或界面参考图放进运行包。
 - 运动列表插图由 [OpenMoji](https://openmoji.org/) 设计，使用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)；原图未修改，显示时缩放。素材来源、许可全文和说明见 `assets/sports/`，素材按原样提供、不提供保证。跳绳、健身操、徒步分别以工具、体操、徒步靴示意。
 - 微信加载 `assets/sports/` 本地图，浏览器构建将相同文件嵌入 HTML；`src/sports-art.js` 在入口包装 Canvas 文本绘制，识别列表的运动标签并绘图，未修改 `ui.js` 或 `core.js`。运行 `node tools/fetch-sports-art.js` 可重新下载固定版本素材。
-- 背景音乐与交互音效由 `src/audio.js` 用 WebAudio 实时合成，不使用任何音频文件（单文件试玩与微信包都无需额外素材）：营地与各页循环「游戏音乐」，比赛发令后切到「比赛音乐」，并合成倒数、发令枪、结算庆祝与点击音效。营地菜单 →「音量设置」用两条滑块分别调节音乐与音效，数值保存在 `zodiac-audio-music` / `zodiac-audio-sfx`，首次触摸后才创建音频上下文（遵循浏览器自动播放限制），切后台自动挂起。
+- 背景音乐与交互音效由 `src/audio.js` 用 WebAudio 实时合成，不使用任何音频文件（单文件试玩与微信包都无需额外素材）：营地与各页循环「游戏音乐」；比赛采用三段式原创欧陆节拍改编——起跑上扬音 + 倒计时（`raceIntro`，只有鼓与贝斯）→ 发令枪落点砸镲并进入主段（`race`，158 BPM，四拍底鼓 + 反拍贝斯 + 反拍和弦扫弦 + 十六分琶音）→ 进入冲刺冲锋镜头时镲片过门并切到高潮段（`raceCharge`，176 BPM、整体升两个半音、八分踩镲与高八度叠音）→ 冲线切歌播放结算庆祝旋律。菜单、比赛主段与高潮段均为原创旋律，只借鉴该曲风的编曲语言。营地菜单 →「音量设置」用两条滑块分别调节音乐与音效，数值保存在 `zodiac-audio-music` / `zodiac-audio-sfx`，首次触摸后才创建音频上下文（遵循浏览器自动播放限制），切后台自动挂起。
 - 界面字体使用 [思源柔黑 GenKiGothic](https://github.com/ButTaiwan/genyog-font)（思源黑体的圆角版，SIL OFL 1.1 免费商用），文件为 `assets/fonts/GenKiGothic-Subset.ttf`，已按游戏源码实际用字做子集化（约 237 KB，呈 CFF 转为 TrueType 轮廓）。微信入口用 `wx.loadFont` 加载后通过 `setFontFamily` 生效；浏览器构建把字体以 base64 内联进 `双击试玩.html` 的 `@font-face`。改动界面文案后运行 `py -3 tools/subset-font.py <GenKiGothic2TC-R.otf>`（源文件见 genyog-font 的 `GenKiGothic2TC-otf.zip`）重新生成子集，否则新字会回退到系统字体。
 
 ## 开发者：生成、打包与测试
@@ -74,7 +74,7 @@ node tools/preview.js                # 可选：在浏览器打开 http://127.0.
 
 1. 使用有权限的正式**小游戏 AppID**导入，后台配置《用户隐私保护指引》中的微信运动数据用途与用户授权要求，并将自有服务域名加入 `request` 合法域名。不要用关闭域名校验的模式替代真机验证。微信运动需要真机上的微信用户开通，返回数据可能要重新主动进入小游戏才更新。
 2. 在受信服务器上解压完整项目（`server/werun.js` 依赖 `src/core.js`、`src/race-motion.js` 和 `src/new-years.js`）。通过服务管理器或密钥管理注入 `WECHAT_APPID`、`WECHAT_APPSECRET`、`SEASON_ID`（1–64 位字母、数字、`_`、`-`）、`SEASON_START_BJ`（北京时间 `YYYY-MM-DD`，建议选择未来自然日），可选 `PORT`（默认 `8787`）。运行 `node server/werun.js`。服务只监听 `127.0.0.1`；在同一服务器用反向代理把公开域名上 `POST /werun/sync` 转发到 `127.0.0.1:8787/werun/sync`。代理使用有效 HTTPS/TLS 证书并限制速率、请求体上限 32 KiB，不记录请求体。保持服务时钟准确。
-3. `src/config.js` 中将 `stepEndpoint` 设为该合法 HTTPS 域名下完整路径（例如 `https://game.example.com/werun/sync`）。真机预览：营地 → **微信运动 → 授权并同步**。客户端先检查/请求 `scope.werun`，执行 `wx.login`，然后调用 `wx.getWeRunData`。客户端只发送一次性 `code` 及 `encryptedData`、`iv`；服务调用 `code2Session`，用会话密钥解密并校验水印 AppID 和时间（默认误差不超过 10 分钟）；只返回当天累计步数及赛季/账户隔离标识。未配置时不会调用微信运动；拒权或失败时保留既有成功读数。
+3. `src/config.js` 中将 `stepEndpoint` 设为该合法 HTTPS 域名下完整路径（例如 `https://game.example.com/werun/sync`）。真机预览：营地 → **微信运动 → 授权并同步**。客户端的调用顺序是：隐私协议（基础库支持时先 `wx.getPrivacySetting`，需要同意则 `wx.requirePrivacyAuthorize`）→ `scope.werun` 授权 → `wx.login` → `wx.getWeRunData` → 提交服务。客户端只发送一次性 `code` 及 `encryptedData`、`iv`；服务调用 `code2Session`，用会话密钥解密并校验水印 AppID 和时间（默认误差不超过 10 分钟）；只返回当天累计步数及赛季/账户隔离标识。未配置时不会调用微信运动；拒绝隐私协议、拒权或失败时保留既有成功读数，并提示到「授权设置」重试。
 4. 赛季以配置日起的**北京时间 00:00**精确开始，第 16 日 00:00 截止。超过截止时间显示已结束，不会自动换季。新赛季需由运营方配置并成功同步，届时替换本机当前真实赛季。本地练习赛回放不依赖赛季。配置应在开赛前完成；服务只取当前北京日，不补收往日行。同日取最大累计数；不做云端留档、跨设备同步或可公开验证的排行榜，客户端本地成绩不可用作权威成绩。
 
 ### 独立赛事大厅

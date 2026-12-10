@@ -89,7 +89,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     state.adopted=true;
   }
   let page = intro===false?(state.adopted?'home':'welcome'):'loading', modal = '', result = null, started = 0, isReplay = false, awardsAt = 0, cues = [], plan, dialogue=[];
-  let stagingCount = 0, gunFired = false;
+  let stagingCount = 0, gunFired = false, chargeStarted = false;
   let introStart = null;
   const introAnimals = (() => {
     const pool = C.ZODIAC.slice(), picked = [];
@@ -699,11 +699,11 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   }
   const practiceSnapshot=()=>({...C.standardSnapshot({animal:state.animal,mode:state.mode,total:0,noQi:true,train:state.train,timing:state.timing,color:state.color,attributes:C.trainWithSkin(state,currentTraining().attributes),skills:state.skills,laneSeed:Math.floor(Math.random()*4294967296)}),track:trackPreview ?? 0});
   function startRace(snap, replay=false) {
-    go('race');audio.reset();sound.music('race');stagingCount=0;gunFired=false;result=C.race(snap);cues=C.overtakeCues(result);plan=cameraPlan(result);dialogue=dialoguePlan(result,plan);started=Date.now();awardsAt=0;scroll=0;isReplay=replay;
+    go('race');audio.reset();sound.music('raceIntro');sound.play('riser');stagingCount=0;gunFired=false;chargeStarted=false;result=C.race(snap);cues=C.overtakeCues(result);plan=cameraPlan(result);dialogue=dialoguePlan(result,plan);started=Date.now();awardsAt=0;scroll=0;isReplay=replay;
   }
   function finishRace(now=Date.now()) {
     if(!started)return;
-    started=0;awardsAt=now;scroll=0;audio.stop();sound.play('victory');sound.music('menu',1600);
+    started=0;awardsAt=now;scroll=0;audio.stop();sound.music(null);sound.play('victory');sound.music('menu',1600);
     if(!isReplay) { state.replay[result.snapshot.mode]=result.snapshot;persist(); }
   }
   function raceSetup() {
@@ -759,7 +759,9 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     audio.update(shot.camera.stage,Date.now(),shot.camera.target);
     // 起跑发令：倒数三声提示后接枪声，进入比赛音乐
     if(raceTime<0) { const count=startCount(raceTime);if(count!==stagingCount) {stagingCount=count;sound.play('countdown');} }
-    else if(!gunFired) {gunFired=true;sound.play('gun');}
+    else if(!gunFired) {gunFired=true;sound.play('gun');sound.music('race');}
+    // 进入冲刺（冲锋）阶段：镲片过门 + 切到高潮段音乐
+    if(!chargeStarted && raceTime>=0 && shot.camera.stage==='sprint') {chargeStarted=true;sound.play('crash');sound.music('raceCharge');}
     paintCourse({g,rect,text,rule,draw,ellipse,polygon,runnerInk},shot,{w:W,h:raceH},raceTime,field,result.snapshot.track);
     for(const bubble of layoutDialogue(dialogue,shot,raceTime,W,panelH+94,captionY-8)) {
       rect(bubble.x,bubble.y,bubble.w,bubble.h,8,'#ffffff','#292929');
@@ -913,7 +915,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     standings(r,y+203);
   }
   const fullPage = () => page==='loading'||page==='login'||page==='welcome'||page==='preview'||(page==='race'&&!!(started||awardsAt));
-  const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:540,settings:386,rename:285,confirm:298,training:484,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,lineageDetail:340,skins:510,skinDetail:540,checkin:434})[modal] || 0;
+  const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:540,settings:386,rename:285,confirm:298,training:484,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
   function birthView(y,h) {
     const today=C.bjDay(Date.now()), yearMax=Math.min(C.lastYear,Number(today.slice(0,4)));
     const choice=C.birthMonth(birthYear,birthMon,today,birthSide);
@@ -980,8 +982,15 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     const h=modal==='exercise'?Math.max(H,660):modalHeight(), y=modal==='exercise'?0:Math.max(12,(H-h)/2);
     g.save();clip(0,H);g.translate(0,-modalScroll);
     hitOffset=modalScroll;hitLimit=H;
-    if(modal==='exercise') rect(0,0,W,h,0,B.bg); else card(18,y,354,h,R.xl);
-    if(modal!=='confirm' && modal!=='snacks' && modal!=='snackHelp') button('关闭',297,y+12,57,BTN.md,()=>{if(!doing){ad=null;if(keyboardOpen && typeof wx.hideKeyboard==='function') wx.hideKeyboard();clearBirth();show('');}},'subtle');
+    if(modal==='exercise') rect(0,0,W,h,0,B.bg);
+    else if(modal==='checkin') {
+      // 签到弹窗按参考图还原：亮黄外框 + 暖白内底 + 内侧淡黄描边
+      rect(18,y+2,354,h,R.xl,'#5b45280f');
+      rect(18,y,354,h,R.xl,'#ffc93c');
+      rect(21,y+3,348,h-6,R.xl-3,'#fffdf5','#ffe08a');
+    } else card(18,y,354,h,R.xl);
+    const closeModal=()=>{if(!doing){ad=null;if(keyboardOpen && typeof wx.hideKeyboard==='function') wx.hideKeyboard();clearBirth();show('');}};
+    if(modal!=='confirm' && modal!=='snacks' && modal!=='snackHelp' && modal!=='checkin') button('关闭',297,y+12,57,BTN.md,closeModal,'subtle');
     if(modal==='exercise') {
       const progress=state[state.mode], exercise=progress.exercise, plan=exercise.plan;
       const current=active(), day=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
@@ -1118,29 +1127,41 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       }
     } else if(modal==='checkin') {
       const today=C.bjDay(Date.now()), can=state.checkin.last!==today, day=state.checkin.index+1;
-      text('每日签到',36,y+32,FS.sheet,B.light,true);
-      text(`第 ${day} / 7 天 · ${can?'今日可签到':'今日已签到'}`,36,y+66,FS.sub,B.dim);
+      const K={ink:'#4a3410',band:'#ffc93c',deep:'#f0a91b',hot:'#ff9f1c',orange:'#ff8a00',cream:'#fff6d6',edge:'#ffe08a',red:'#ff5a3c',note:'#a08a60',faint:'#c2b49a'};
+      rect(30,y+14,330,78,R.lg,K.band);
+      text('每日签到',48,y+46,FS.sheet,'#fff',true);
+      text(`第 ${day} / 7 天 · `,48,y+70,FS.sub,'#fff3c8');
+      g.font=FS.sub+'px '+fontFamily;
+      text(can?'今日可签到':'今日已签到',48+g.measureText(`第 ${day} / 7 天 · `).width,y+70,FS.sub,'#fff',true);
+      text(`连续 ${state.checkin.index} 天`,294,y+70,FS.sub,'#fff3c8',true,'right');
+      rect(298,y+21,44,36,18,'#fffdf5');text('关闭',320,y+39,FS.cap,'#8a6a12',true,'center');
+      hit(298,y+21,44,36,closeModal);
       for(let i=0;i<C.CHECKIN_DAYS;i++){
-        const x=36+i%4*81, yy=y+92+Math.floor(i/4)*96;
+        const x=36+i%4*81, yy=y+104+Math.floor(i/4)*100;
         const done=i<state.checkin.index, now=can&&i===state.checkin.index;
-        rect(x,yy,74,88,R.md,now?B.blush:B.panel,now?B.pink:B.line);
-        text(`第${i+1}天`,x+37,yy+16,FS.cap,B.light,true,'center');
+        rect(x,yy,74,92,R.md,now?'#fff':K.cream,now?K.hot:K.edge);
+        if(now) rect(x+3,yy+3,68,86,R.md-2,'#fff',K.edge);
         if(i===6) {
-          ellipse(g,x+37,yy+44,15,15,B.rose);
-          text('皮',x+37,yy+44,FS.body,'#fff',true,'center');
-          text('稀有皮肤',x+37,yy+65,10,B.pink,true,'center');
+          rect(x+13,yy+7,48,18,9,K.red);text('全勤奖',x+37,yy+16,FS.cap,'#fff',true,'center');
+          text('🎁',x+37,yy+48,20,K.ink,false,'center');
+          text('稀有皮肤',x+37,yy+70,FS.cap,now?K.orange:done?K.note:K.faint,true,'center');
         } else {
-          text(`点心×${[1,2,2,3,3,5][i]}`,x+37,yy+48,FS.cap,B.light,true,'center');
+          text(`第${i+1}天`,x+37,yy+16,FS.sub,now?K.orange:done?K.note:K.ink,true,'center');
+          text(['🥕','🍎','🍌','🎃','🍐','🍊'][i],x+37,yy+48,20,K.ink,false,'center');
+          text(`点心 ×${[1,2,2,3,3,5][i]}`,x+37,yy+70,FS.cap,now?K.ink:done?K.note:K.faint,true,'center');
         }
-        text(done?'已领取':now?'今天':'未领取',x+37,yy+80,10,done?B.faint:now?B.pink:B.dim,false,'center');
+        text(done?'✓ 已领取':now?'今日可领':'',x+37,yy+85,FS.cap,now?K.orange:K.note,true,'center');
       }
-      button(can?'今日签到':'今日已签到',20,y+300,350,BTN.lg,can?()=>{
+      const claim=()=>{
         const result=C.claimCheckin(state,today);
         if(!result.claimed) {checkinMessage='今天已签到，明天再来。';return;}
         state=result.state;persist();sound.play('coin');
         checkinMessage=result.skin?`第 7 天大奖：${C.SKIN_BY_ID.get(result.skin).name}（${skinText(C.SKIN_BY_ID.get(result.skin))}）`:result.full?`皮肤已集齐，改发 ${result.snack} ×5`:`第 ${result.day} 天签到成功：${result.snack} ×1`;
-      }:null,can?'primary':'disabled');
-      wrap(checkinMessage||'每 7 天一轮，每日一次；第 7 天必得当前生肖一款未拥有的稀有皮肤。',36,y+362,316,18,checkinMessage?B.pink:B.dim,FS.cap);
+      };
+      rect(36,y+316,318,BTN.lg,16,can?K.band:'#f4ecdb',can?K.deep:'#e7dcc6');
+      text(can?'签到领取奖励':'今日已签到',195,y+316+BTN.lg/2,18,can?K.ink:'#b4a68c',true,'center');
+      if(can) hit(36,y+316,318,BTN.lg,claim);
+      wrap(checkinMessage||'每 7 天一轮，每日一次；第 7 天必得当前生肖一款未拥有的稀有皮肤。',36,y+380,316,18,checkinMessage?'#e0662a':K.note,FS.cap);
     } else if(modal==='skins') {
       const animal=state.animal, list=C.skinsOf(animal), owned=new Set(state.skins||[]), wornId=(state.worn||{})[animal];
       text('生肖皮肤',36,y+32,FS.sheet,B.light,true);
