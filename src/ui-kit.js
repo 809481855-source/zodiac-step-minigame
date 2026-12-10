@@ -1,4 +1,4 @@
-const W = 390, KEY = 'zodiac-five-days-v1', NAV = 78;
+﻿const W = 390, KEY = 'zodiac-five-days-v1', NAV = 78;
 const B = {
   bg:'#fbf6ef', panel:'#fff', line:'#ece1d2', light:'#3b3125', dim:'#6b5c48', faint:'#7c6d5a',
   pink:'#8a6412', blush:'#f9e3b2', rose:'#e9c87d', mint:'#a9d8bd', leaf:'#3f6b52',
@@ -6,8 +6,8 @@ const B = {
 };
 // 设计语言：四档圆角、六级字号、三档按钮高度、固定间距，全站只用这些值。
 const R = { sm:10, md:14, lg:18, xl:22 };
-const FS = { h1:24, sheet:20, h2:16, h3:15, body:13, sub:12, cap:11 };
-const BTN = { sm:40, md:44, lg:50 };
+const FS = { h1:26, sheet:21, h2:17, h3:16, body:14, sub:13, cap:12 };
+const BTN = { sm:42, md:46, lg:52 };
 const PAD = { page:20, card:16 };
 const ticks = n => (n / 1000).toFixed(2) + 's';
 const fmtClock = ms => {

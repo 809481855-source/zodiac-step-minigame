@@ -25,9 +25,9 @@ function standings(ctx, r, y) {
     const name=runner.id==='you'?`${state.name} · ${runner.animal}`:runner.name;
     g.font='bold '+FS.body+'px '+fontFamily;
     let shortened=name;
-    while(shortened && g.measureText(shortened+(shortened===name?'':'…')).width>84) shortened=Array.from(shortened).slice(0,-1).join('');
+    while(shortened && g.measureText(shortened+(shortened===name?'':'…')).width>76) shortened=Array.from(shortened).slice(0,-1).join('');
     text(shortened+(shortened===name?'':'…'),60,top+14,FS.body,B.light,true);
-    text(runner.splits.map(ticks).join(' / '),148,top+14,FS.sub,B.dim);
+    text(runner.splits.map(ticks).join(' / '),140,top+14,FS.sub,B.dim);
     text(ticks(runner.ms),LW-36,top+14,FS.h3,runnerInk(runner),true,'right');
   });
 }

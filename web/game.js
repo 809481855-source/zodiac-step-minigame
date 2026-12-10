@@ -48,7 +48,7 @@ let dpr, scale, dx, dy, H, grow, LW = W;
 function resize(view) {
 width=view.width;height=view.height;density=view.density ?? density;top=view.top ?? top;bottom=view.bottom ?? bottom;
 dpr=Math.min(3,density||1);
-scale=Math.max(Math.min(width/W,height/844),.72);
+scale=Math.max(Math.min(width/W,height/640),.72);
 LW=Math.min(560,Math.max(W,width/scale));
 dx=Math.max(0,(width-LW*scale)/2);dy=top;H=Math.max(0,(height-top-bottom)/scale);
 grow=Math.max(0,Math.min(54,(H-844)*.7));
@@ -637,8 +637,8 @@ pink:'#8a6412', blush:'#f9e3b2', rose:'#e9c87d', mint:'#a9d8bd', leaf:'#3f6b52',
 sky:'#a9c1d8', blue:'#6a5738', lavender:'#cdbd8f', gold:'#7a5a12', honey:'#fdf5e2', track:'#f3ead9'
 };
 const R = { sm:10, md:14, lg:18, xl:22 };
-const FS = { h1:24, sheet:20, h2:16, h3:15, body:13, sub:12, cap:11 };
-const BTN = { sm:40, md:44, lg:50 };
+const FS = { h1:26, sheet:21, h2:17, h3:16, body:14, sub:13, cap:12 };
+const BTN = { sm:42, md:46, lg:52 };
 const PAD = { page:20, card:16 };
 const ticks = n => (n / 1000).toFixed(2) + 's';
 const fmtClock = ms => {
@@ -1251,9 +1251,9 @@ text(rankNum(i+1),36,top+14,FS.sub,runnerInk(runner),true);
 const name=runner.id==='you'?`${state.name} · ${runner.animal}`:runner.name;
 g.font='bold '+FS.body+'px '+fontFamily;
 let shortened=name;
-while(shortened && g.measureText(shortened+(shortened===name?'':'…')).width>84) shortened=Array.from(shortened).slice(0,-1).join('');
+while(shortened && g.measureText(shortened+(shortened===name?'':'…')).width>76) shortened=Array.from(shortened).slice(0,-1).join('');
 text(shortened+(shortened===name?'':'…'),60,top+14,FS.body,B.light,true);
-text(runner.splits.map(ticks).join(' / '),148,top+14,FS.sub,B.dim);
+text(runner.splits.map(ticks).join(' / '),140,top+14,FS.sub,B.dim);
 text(ticks(runner.ms),LW-36,top+14,FS.h3,runnerInk(runner),true,'right');
 });
 }
@@ -4629,4 +4629,4 @@ if (boot) boot.remove();
 console.error(error);
 }
 })();
-;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="d4b151e055"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
+;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="179c0e65dc"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
