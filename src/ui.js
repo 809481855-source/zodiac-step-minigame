@@ -45,7 +45,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   let dpr, scale, dx, dy, H, grow;
   function resize(view) {
     width=view.width;height=view.height;density=view.density ?? density;top=view.top ?? top;bottom=view.bottom ?? bottom;
-    dpr=Math.min(3,density||1);scale=Math.min(Math.max(1,width)/W,1.16);
+    dpr=Math.min(3,density||1);scale=Math.min(Math.max(1,width)/W,1.9);
     dx=(width-W*scale)/2;dy=top;H=Math.max(0,(height-top-bottom)/scale);
     grow=Math.max(0,Math.min(54,(H-844)*.7));
     const pixelsW=Math.round(width*dpr),pixelsH=Math.round(height*dpr);
