@@ -48,7 +48,7 @@ let dpr, scale, dx, dy, H, grow, LW = W;
 function resize(view) {
 width=view.width;height=view.height;density=view.density ?? density;top=view.top ?? top;bottom=view.bottom ?? bottom;
 dpr=Math.min(3,density||1);
-scale=Math.max(Math.min(width/W,height/640),.72);
+scale=Math.max(Math.min(width/W,height/844),.72);
 LW=Math.min(560,Math.max(W,width/scale));
 dx=Math.max(0,(width-LW*scale)/2);dy=top;H=Math.max(0,(height-top-bottom)/scale);
 grow=Math.max(0,Math.min(54,(H-844)*.7));
@@ -4629,4 +4629,4 @@ if (boot) boot.remove();
 console.error(error);
 }
 })();
-;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="179c0e65dc"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
+;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="8d16609f50"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();

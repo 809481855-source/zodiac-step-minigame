@@ -78,7 +78,7 @@ let dpr, scale, dx, dy, H, grow, LW = W;
 function resize(view) {
 width=view.width;height=view.height;density=view.density ?? density;top=view.top ?? top;bottom=view.bottom ?? bottom;
 dpr=Math.min(3,density||1);
-scale=Math.max(Math.min(width/W,height/640),.72);
+scale=Math.max(Math.min(width/W,height/844),.72);
 LW=Math.min(560,Math.max(W,width/scale));
 dx=Math.max(0,(width-LW*scale)/2);dy=top;H=Math.max(0,(height-top-bottom)/scale);
 grow=Math.max(0,Math.min(54,(H-844)*.7));

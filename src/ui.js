@@ -40,13 +40,13 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   const saveAudio=()=>{try {wx.setStorageSync('zodiac-audio-music',sound.musicVolume());wx.setStorageSync('zodiac-audio-sfx',sound.sfxVolume());} catch (_) {}};
   sound.music('menu');
   const audio=createRaceAudio(()=>sound.context(),muted,()=>sound.sfxOut());
-  // LW 是流体设计宽度：缩放主要由宽度决定（保证手机上 1 设计单位≈1 点，不再被短屏压小），
-  // 高度只用于兜底：竖屏至少容下 640 个设计单位，横屏/平板才不会把 UI 放得过大。
+  // LW 是流体设计宽度：竖向着得下优先（scale 由宽度与高度共同决定），窄屏保底 390、宽屏最多 560，
+  // 所有页面按 LW 派生水平坐标，宽屏时左右也就没有整条空白。
   let dpr, scale, dx, dy, H, grow, LW = W;
   function resize(view) {
     width=view.width;height=view.height;density=view.density ?? density;top=view.top ?? top;bottom=view.bottom ?? bottom;
     dpr=Math.min(3,density||1);
-    scale=Math.max(Math.min(width/W,height/640),.72);
+    scale=Math.max(Math.min(width/W,height/844),.72);
     LW=Math.min(560,Math.max(W,width/scale));
     dx=Math.max(0,(width-LW*scale)/2);dy=top;H=Math.max(0,(height-top-bottom)/scale);
     grow=Math.max(0,Math.min(54,(H-844)*.7));
