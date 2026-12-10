@@ -1,6 +1,7 @@
 const eyes = require('./eyes');
 const { palette, tintPixels, eyelids } = require('./coats');
 const { ZODIAC, normalizeColor } = require('./core');
+const { idleFeet, idleLift, idlePeriod, footPath, fillIdleBand } = require('./art-feet');
 const IDS = ['rat','ox','tiger','rabbit','dragon','snake','horse','goat','monkey','rooster','dog','pig'];
 function polygon(ctx, points, color) {
   ctx.beginPath();ctx.moveTo(...points[0]);points.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();ctx.fillStyle=color;ctx.fill();
@@ -10,54 +11,6 @@ function ellipse(ctx,x,y,w,h,color,angle=0) {
 }
 function diamond(ctx,x,y,size,col) { polygon(ctx, [[x,y-size],[x+.65*size,y],[x,y+size],[x-.65*size,y]],col); }
 const smooth=(a,b,x)=>{const p=Math.max(0,Math.min(1,(x-a)/(b-a)));return p*p*(3-2*p);};
-const ratFeet=[[[67,201],[109,201],[110,242],[67,242]],[[109,213],[141,213],[141,237],[109,237]],[[140,201],[180,201],[180,242],[140,242]],[[181,211],[220,211],[220,237],[181,237]]];
-const oxFeet=[[[53,238],[87,238],[87,278],[53,278]],[[119,250],[146,250],[146,278],[119,278]],[[156,238],[192,238],[192,278],[156,278]],[[198,246],[231,246],[231,278],[198,278]]];
-const tigerFeet=[[[50,198],[91,198],[91,239],[50,239]],[[91,211],[121,211],[121,239],[91,239]],[[123,201],[168,201],[168,239],[123,239]],[[169,207],[208,207],[208,239],[169,239]]];
-const rabbitFeet=[[[78,250],[117,250],[117,292],[78,292]],[[117,263],[150,263],[150,292],[117,292]],[[151,250],[193,250],[193,292],[151,292]],[[194,260],[231,260],[231,292],[194,292]]];
-const dragonFeet=[[[74,260],[115,260],[115,305],[74,305]],[[115,275],[153,275],[153,300],[115,300]],[[153,260],[194,260],[194,305],[153,305]],[[195,274],[234,274],[234,300],[195,300]]];
-const horseFeet=[[[79,222],[119,222],[119,266],[79,266]],[[119,237],[153,237],[153,261],[119,261]],[[154,224],[195,224],[195,266],[154,266]],[[198,234],[238,234],[238,264],[198,264]]];
-const goatFeet=[[[68,231],[104,231],[104,266],[68,266]],[[104,241],[140,241],[140,264],[104,264]],[[151,231],[190,231],[190,266],[151,266]],[[191,235],[227,235],[227,264],[191,264]]];
-const monkeyFeet=[[[62,216],[104,216],[104,259],[62,259]],[[138,216],[181,216],[181,259],[138,259]],[[187,222],[222,222],[222,254],[187,254]]];
-const roosterFeet=[[[103,259],[148,259],[148,303],[103,303]],[[148,271],[180,271],[180,299],[148,299]],[[181,259],[223,259],[223,303],[181,303]],[[223,270],[254,270],[254,299],[223,299]]];
-const dogFeet=[[[59,238],[101,238],[101,284],[59,284]],[[101,252],[139,252],[139,281],[101,281]],[[139,238],[183,238],[183,284],[139,284]],[[183,252],[220,252],[220,281],[183,281]]];
-const pigFeet=[[[67,207],[114,207],[114,254],[67,254]],[[114,226],[157,226],[157,251],[114,251]],[[157,207],[205,207],[205,254],[157,254]],[[205,220],[242,220],[242,251],[205,251]]];
-const idleFeet=new Map([
-  ['鼠',{size:[330,242],feet:ratFeet}],
-  ['牛',{size:[332,278],feet:oxFeet}],
-  ['虎',{size:[322,239],feet:tigerFeet}],
-  ['兔',{size:[313,292],feet:rabbitFeet}],
-  ['龙',{size:[388,305],feet:dragonFeet}],
-  ['马',{size:[351,266],feet:horseFeet}],
-  ['羊',{size:[326,266],feet:goatFeet}],
-  ['猴',{size:[335,259],feet:monkeyFeet}],
-  ['鸡',{size:[328,303],feet:roosterFeet}],
-  ['狗',{size:[335,284],feet:dogFeet}],
-  ['猪',{size:[332,254],feet:pigFeet}]
-]);
-const idleLift=4.8, idlePeriod=1800, idleFill=7;
-function footPath(ctx,points,reverse=false) {
-  const path=reverse?points.slice().reverse():points;
-  ctx.moveTo(...path[0]);path.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();
-}
-function fillIdleBand(pixels,w,h,feet) {
-  const alpha=(x,y)=>pixels[(y*w+x)*4+3];
-  for(const points of feet) {
-    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
-    const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys);
-    for(let x=left;x<right;x++) {
-      let sy=-1;
-      for(let k=1;k<=4&&top-k>=0;k++) if(alpha(x,top-k)>8) {sy=top-k;break;}
-      if(sy<0)continue;
-      const i=(sy*w+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2],a=pixels[i+3];
-      for(let k=0;k<idleFill;k++) {
-        const y=top+k;if(y>=h)break;
-        const j=(y*w+x)*4;
-        pixels[j]=r;pixels[j+1]=g;pixels[j+2]=b;pixels[j+3]=a;
-      }
-    }
-  }
-  return pixels;
-}
 function makeRoster({ makeImage, makeBuffer, embedded }) {
   const entries=IDS.map(id=>{
     const node={id,state:'loading'};

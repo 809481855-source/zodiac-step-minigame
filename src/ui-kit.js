@@ -1,4 +1,4 @@
-const W = 390, KEY = 'zodiac-five-days-v1', NAV = 68;
+const W = 390, KEY = 'zodiac-five-days-v1', NAV = 78;
 const B = {
   bg:'#fbf6ef', panel:'#fff', line:'#ece1d2', light:'#3b3125', dim:'#6b5c48', faint:'#7c6d5a',
   pink:'#8a6412', blush:'#f9e3b2', rose:'#e9c87d', mint:'#a9d8bd', leaf:'#3f6b52',

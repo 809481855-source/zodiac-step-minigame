@@ -15,7 +15,7 @@ test('Unconfigured season remains empty and local practice replay survives real 
   assert.ok(s.has('赛季未配置'));
   s.click('运动定制计划');
   assert.ok(s.labels.some(x=>x.text.includes('赛季未配置')));
-  s.click('关闭');s.click('赛事');s.click('本地练习赛 · 虚拟对手，不计入赛事');s.click('锁定快照 · 开始比赛');s.click('跳过 ›');
+  s.click('关闭');s.click('赛事');s.click('开始');s.click('锁定快照 · 开始比赛');s.click('跳过 ›');
   const saved=s.saved(), snap=saved.replay.real;
   assert.equal(saved.real,null);assert.ok(snap);
   const reopened=session({raw:JSON.parse(JSON.stringify(saved))});
@@ -450,6 +450,25 @@ function session({ width=390,height=844,top=0,bottom=0,raw,keyboard={},rewardedA
   refresh();
   return {...surface, app,tap,click,saved:()=>save,refresh,advance:(ms)=>{now+=ms;refresh();},atTime:fn=>{const real=Date.now;Date.now=()=>now;try{return fn();}finally{Date.now=real;}}};
 }
+test('登录页点击开始运动可进入欢迎页（intro 开启路径）', () => {
+  const surface=mockCanvas(); let frame; let now=Date.parse('2026-12-10T10:00:00Z');
+  const app=mount({
+    canvas:surface.api,
+    wx:{getStorageSync:()=>null,setStorageSync(){}},
+    width:390,height:844,density:1,
+    roster:{image:(animal,id)=>({state:'ready',image:{animal,id:id||'original',width:330,height:250}})},
+    raf:fn=>{frame=fn;}
+  });
+  const run=()=>{const real=Date.now;Date.now=()=>now;try{frame();}catch(e){throw e;}finally{Date.now=real;}};
+  run();
+  now+=2100;run();
+  assert.ok(surface.has('开始运动'),'登录页应显示开始运动');
+  const {x,y}=surface.label('开始运动');
+  const real=Date.now;Date.now=()=>now;
+  try{ app.touchStart(x,y); app.touchEnd(x,y); } finally { Date.now=real; }
+  run();
+  assert.ok(surface.has('十二生肖 · 十五日竞速')||surface.has('菜单'),`点击后应进入下一页；按钮位置 ${x},${y}；当前标签 ${surface.labels.map(l=>l.text).slice(0,12).join('|')}`);
+});
 test('血缘详情只展示已保存的生肖与固定技能，训练师等级独立显示',()=>{
   for(const [width,height] of [[360,780],[390,844]]) {
     const raw=realSave(8000,{animal:'兔',lineage:['虎','兔']});
@@ -613,6 +632,15 @@ test('Snacks feed only from inventory and persist independently for each zodiac'
   assert.equal(zeroBadges(),C.SNACKS.length);
   s.click('关闭',true);assert.ok(s.has('羊'));
 });
+test('Snack inventory lists owned snacks first and dims empty slots', () => {
+  const s=session({raw:{version:1,animal:'羊',snacks:{胡萝卜:2,草莓:1}}});
+  s.click('点心');
+  const order=C.SNACKS.map(name=>({name,at:s.label(name)})).filter(item=>item.at).sort((a,b)=>a.at.y-b.at.y||a.at.x-b.at.x).map(item=>item.name);
+  assert.deepEqual(order.slice(0,2),['胡萝卜','草莓']);
+  assert.deepEqual(order.slice(2),['苹果','香蕉','南瓜','梨子','橘子','地瓜','方糖','胡萝卜蛋糕','燕麦粥','水果拼盘','点心球','新鲜牧草']);
+  assert.equal(s.fills.filter(color=>color==='rgba(14,10,8,0.28)').length,12);
+  s.click('苹果');assert.equal(s.saved().snacks.胡萝卜,2);assert.ok(s.has('点心'));
+});
 test('Snack help explains availability and returns to the inventory', () => {
   const s=session({raw:{version:1,animal:'羊'}});
   s.click('点心');assert.equal(s.labels.filter(x=>x.text==='关闭').length,1);
@@ -707,7 +735,7 @@ test('Home attribute plus buttons open training only while points remain', () =>
 });
 test('Training displays six values and hides upgrade controls after points are spent', () => {
   const s=session({raw:realSave(8000,{animal:'狗'})});
-  s.click('赛事');s.click('本地练习赛 · 虚拟对手，不计入赛事');s.click('分配训练点 · 剩余 2');
+  s.click('赛事');s.click('开始');s.click('分配训练点 · 剩余 2');
   for(const label of C.ATTRIBUTES) assert.ok(s.has(label));
   for(const value of C.BASE_ATTRIBUTES) assert.ok(s.has(String(value)));
   assert.equal(s.labels.filter(l=>l.text==='+1').length,6);
@@ -789,7 +817,7 @@ test('签到第一天发点心，且当天不能重复签', () => {
 });
 test('穿戴皮肤后训练面板显示加成后的属性', () => {
   const s=session({raw:realSave(8000,{animal:'狗',skins:['狗-2'],worn:{狗:'狗-2'}})});
-  s.click('赛事');s.click('本地练习赛 · 虚拟对手，不计入赛事');s.click('分配训练点 · 剩余 2');
+  s.click('赛事');s.click('开始');s.click('分配训练点 · 剩余 2');
   assert.ok(s.has('96'));assert.ok(s.has('149'));assert.ok(s.has('18'));
 });
 test('菜单音量设置分别调节游戏音乐与操作音效，重新进入仍读取上次数值', () => {
@@ -832,12 +860,14 @@ test('营地名牌与品质标签作为一组始终水平居中', () => {
     const s=session({raw:realSave(8000,{animal:'龙',name})});
     const label=s.labels.find(l=>l.text===name);
     assert.ok(label,`Missing name ${name}`);
-    assert.ok(Math.abs(label.left+(label.w+82)/2-195)<=1.5,`Off-center ${name}`);
+    // 流体宽度下画布设计宽度是 LW，名牌与品质标签这一组应居中于 LW/2（取整误差允许 2.5px）
+    const center=s.app.LW/2;
+    assert.ok(Math.abs(label.left+(label.w+82)/2-center)<=2.5,`Off-center ${name}：组中心 ${label.left+(label.w+82)/2}，画布中心 ${center}`);
   }
 });
 test('训练面板可打开智慧说明，写清获取条件与作用', () => {
   const s=session({raw:realSave(8000,{animal:'狗'})});
-  s.click('赛事');s.click('本地练习赛 · 虚拟对手，不计入赛事');s.click('分配训练点 · 剩余 2');
+  s.click('赛事');s.click('开始');s.click('分配训练点 · 剩余 2');
   const row=s.labels.filter(l=>l.text==='智慧').at(-1);
   s.tap(150,row.y);
   assert.ok(s.has('智慧说明'));
@@ -909,7 +939,7 @@ test('White Canvas UI runs at both phone sizes; all five slots, genuine records,
     s.click('菜单');s.click('微信运动设置');assert.ok(s.has('微信运动连接'));
     s.click('关闭');assert.ok(s.has('可分配 2 点  ›'));
     s.click('记录');assert.ok(s.has('十五日记录'));assert.ok(s.has('8,000'));assert.ok(s.has('/ 8,000'));assert.ok(s.has('/ 9,500'));assert.ok(s.has('—'));
-    s.click('赛事');s.click('本地练习赛 · 虚拟对手，不计入赛事');s.click('分配训练点 · 剩余 2');s.click('+1');s.click('关闭');s.click('坡道');s.click('锁定快照 · 开始比赛');
+    s.click('赛事');s.click('开始');s.click('分配训练点 · 剩余 2');s.click('+1');s.click('关闭');s.click('坡道');s.click('锁定快照 · 开始比赛');
     assert.ok(s.has('出发编号'));assert.ok(s.has('0.00s'));assert.equal(s.has('血缘'),false);
     assert.deepEqual(new Set(s.pictures.map(im=>im.animal)),new Set(C.ZODIAC));
     assert.equal(s.pictures.find(im=>im.animal==='狗').id,'mint');
@@ -966,7 +996,7 @@ test('Offline HTML plays via browser pointer bindings even when getting or writi
   for(const kind of ['get','set']) {
     const s=mockCanvas(), notice={textContent:''}, events={};let frame,resize, now=Date.parse('2026-12-09T10:00Z');
     Object.assign(s.api,{getBoundingClientRect:()=>({left:0,top:0,width:390,height:844}),addEventListener:(name,fn)=>{events[name]=fn;},setPointerCapture(){}});
-    const window={devicePixelRatio:1,__zodiacDevMode:false,addEventListener:(_,fn)=>{resize=fn;},get localStorage(){
+    const window={devicePixelRatio:1,__zodiacDevMode:false,PointerEvent:function(){},addEventListener:(name,fn)=>{events['win:'+name]=fn;if(name==='resize')resize=fn;},get localStorage(){
       if(kind==='get')throw Error('get denied');return {getItem:()=>null,setItem:()=>{throw Error('set denied');}};
     }};
     vm.runInNewContext(inline,{
@@ -980,7 +1010,7 @@ test('Offline HTML plays via browser pointer bindings even when getting or writi
     click('广告未配置');assert.equal(s.has('同步 3,000 模拟步'),false);now+=10000;frame();
     assert.ok(s.has('广告未配置，不发放奖励'));
     resize();frame();assert.ok(s.has('广告未配置'));
-    click('赛事');click('本地练习赛 · 虚拟对手，不计入赛事');click('锁定快照 · 开始比赛');now+=65000;frame();click('查看完整排名');assert.ok(s.has('终点排名 / 分段耗时'));
+    click('赛事');click('开始');click('锁定快照 · 开始比赛');now+=65000;frame();click('查看完整排名');assert.ok(s.has('终点排名 / 分段耗时'));
     click('战报');click('复看整场比赛');now+=65000;frame();click('查看完整排名');assert.ok(s.has('终点排名 / 分段耗时'));
   }
 });
@@ -1069,7 +1099,7 @@ test('An overtake cue requires a real behind-to-ahead crossing; no cue is invent
 test('Twelve-runner Canvas: countdown, actual jump, and skip/podium/replay agree with frozen rankings', () => {
   for(const [width,height] of [[360,780],[390,844]]) {
     const s=session({width,height,raw:{version:1,animal:'鼠',train:1,timing:1,demo:{today:2,days:{'2000-01-01':3000,'2000-01-02':3000,'2000-01-03':3000}}}});
-    s.click('赛事');s.click('本地练习赛 · 虚拟对手，不计入赛事');assert.ok(s.has('本地练习 · 虚拟对手 / 12 道'));s.click('锁定快照 · 开始比赛');
+    s.click('赛事');s.click('开始');assert.ok(s.has('本地练习 · 虚拟对手 / 12 道'));s.click('锁定快照 · 开始比赛');
     assert.ok(s.has('起跑线就位'));assert.ok(s.has('0.00s'));assert.equal(s.pictures.length,12);
     assert.equal(new Set(s.pictures.map(im=>im.animal)).size,12);
     s.advance(C.START_WINDOW+170);assert.ok(s.has('开跑！'));assert.ok(s.has('0.17s'));
@@ -1091,7 +1121,7 @@ test('Twelve-runner Canvas: countdown, actual jump, and skip/podium/replay agree
 test('Short safe-area race and podium keep controls separated and hit their visible positions after resize', () => {
   for(const [width,height,top,bottom] of [[390,500,24,20],[360,520,30,24],[430,460,12,18]]) {
     const s=session({width,height,top,bottom,raw:{version:1,animal:'鼠'}});
-    s.click('赛事');s.click('本地练习赛 · 虚拟对手，不计入赛事');s.app.scrollBy(800,width/2,height/2);s.refresh();s.click('锁定快照 · 开始比赛');
+    s.click('赛事');s.click('开始');s.app.scrollBy(800,width/2,height/2);s.refresh();s.click('锁定快照 · 开始比赛');
     const skip=s.label('跳过 ›'), cue=s.label('起跑线就位'), caption=s.label('起跑全宽');
     assert.ok(skip.y<caption.y-40);assert.ok(cue.y<caption.y-40);
     s.tap(skip.x,skip.y);s.advance(1750);
@@ -1109,7 +1139,7 @@ test('Short safe-area race and podium keep controls separated and hit their visi
 
 test('颁奖展示统一庆祝气泡，重播与跳过保留成绩',()=>{
   const s=session({raw:{version:1,animal:'鼠'}});
-  s.click('赛事');s.click('本地练习赛 · 虚拟对手，不计入赛事');s.app.scrollBy(800,195,422);s.refresh();s.click('锁定快照 · 开始比赛');
+  s.click('赛事');s.click('开始');s.app.scrollBy(800,195,422);s.refresh();s.click('锁定快照 · 开始比赛');
   s.click('跳过 ›');
   const saved=structuredClone(s.saved().replay.real),ranks=C.race(saved).ranks;
   for(const time of [1000,1800,1800,1800]) {
@@ -1151,7 +1181,7 @@ test('Standard broadcast at both portrait sizes survives resize and waits for th
   const {cameraPlan}=require('../src/race-camera'), {FINISH_HOLD}=require('../src/race-motion');
   for(const [width,height] of [[360,780],[390,844]]) {
     const s=session({width,height,raw:{version:1,animal:'鼠',train:1,timing:1,field:4,demo:{today:2,days:{'2000-01-01':3000,'2000-01-02':3000,'2000-01-03':3000}}}});
-    s.click('赛事');s.click('本地练习赛 · 虚拟对手，不计入赛事');s.click('锁定快照 · 开始比赛');
+    s.click('赛事');s.click('开始');s.click('锁定快照 · 开始比赛');
     const r=C.race(C.standardSnapshot({animal:'鼠',mode:'real',total:0,train:1,timing:1,attributes:[0,0,0,0,0],skills:[]})), plan=cameraPlan(r);
     let now=0;
     const seek=t=>{const to=C.START_WINDOW+t;s.advance(to-now);now=to;};

@@ -40,11 +40,15 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   const saveAudio=()=>{try {wx.setStorageSync('zodiac-audio-music',sound.musicVolume());wx.setStorageSync('zodiac-audio-sfx',sound.sfxVolume());} catch (_) {}};
   sound.music('menu');
   const audio=createRaceAudio(()=>sound.context(),muted,()=>sound.sfxOut());
-  let dpr, scale, dx, dy, H, grow;
+  // LW 是流体设计宽度：竖向着得下优先（scale 由高度决定），窄屏保底 390、宽屏最多 560，
+  // 所有页面按 LW 派生水平坐标，宽屏时左右也就没有整条空白。
+  let dpr, scale, dx, dy, H, grow, LW = W;
   function resize(view) {
     width=view.width;height=view.height;density=view.density ?? density;top=view.top ?? top;bottom=view.bottom ?? bottom;
-    dpr=Math.min(3,density||1);scale=Math.min(Math.max(1,width)/W,1.9);
-    dx=(width-W*scale)/2;dy=top;H=Math.max(0,(height-top-bottom)/scale);
+    dpr=Math.min(3,density||1);
+    scale=Math.max(Math.min(width/W,height/844),.72);
+    LW=Math.min(560,Math.max(W,width/scale));
+    dx=Math.max(0,(width-LW*scale)/2);dy=top;H=Math.max(0,(height-top-bottom)/scale);
     grow=Math.max(0,Math.min(54,(H-844)*.7));
     const pixelsW=Math.round(width*dpr),pixelsH=Math.round(height*dpr);
     if(canvas.width!==pixelsW)canvas.width=pixelsW;
@@ -116,7 +120,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     const input=e=>{if(e&&typeof e.value==='string') {if(which==='province')province=e.value.trim();else inviteCode=e.value.trim();}};
     const done=e=>{input(e);keyboardOpen=false;wx.offKeyboardInput?.(input);wx.offKeyboardConfirm?.(done);wx.offKeyboardComplete?.(done);};
     wx.onKeyboardInput?.(input);wx.onKeyboardConfirm?.(done);wx.onKeyboardComplete?.(done);
-    wx.showKeyboard({defaultValue:which==='province'?province:inviteCode,maxLength:which==='province'?32:64,multiple:false,confirmType:'done',inputRect:{x:dx+30*scale,y:dy+150*scale,width:330*scale,height:44*scale},fail:()=>{done();eventMessage='无法打开输入。';}});
+    wx.showKeyboard({defaultValue:which==='province'?province:inviteCode,maxLength:which==='province'?32:64,multiple:false,confirmType:'done',inputRect:{x:dx+30*scale,y:dy+150*scale,width:(LW-60)*scale,height:44*scale},fail:()=>{done();eventMessage='无法打开输入。';}});
   }
   let hits = [], sliderZones = [], scroll = 0, modalScroll = 0, hitOffset = 0, hitLimit = H, gesture, hitScale = 1, hitX = 0;
   const persist = () => { if(simulationHome) {simulationState=state;saveSimulation();return;} try { wx.setStorageSync(KEY,state.real.id?state:{...state,real:null}); } catch (_) { status = '本地存储不可用，进度只保留在本次会话。'; } };
@@ -132,7 +136,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     const done=e=>{input(e);keyboardOpen=false;wx.offKeyboardInput?.(input);wx.offKeyboardConfirm?.(done);wx.offKeyboardComplete?.(done);};
     wx.onKeyboardInput?.(input);wx.onKeyboardConfirm?.(done);wx.onKeyboardComplete?.(done);
     const y=244-modalScroll;
-    wx.showKeyboard({defaultValue:exerciseMinutes,maxLength:4,multiple:false,confirmType:'done',inputRect:{x:dx+36*scale,y:dy+y*scale,width:318*scale,height:44*scale},fail:()=>{done();exerciseMessage='无法打开输入。';}});
+    wx.showKeyboard({defaultValue:exerciseMinutes,maxLength:4,multiple:false,confirmType:'done',inputRect:{x:dx+36*scale,y:dy+y*scale,width:(LW-72)*scale,height:44*scale},fail:()=>{done();exerciseMessage='无法打开输入。';}});
   }
   function photoExercise() {
     if(choosingPhoto || typeof wx.chooseImage!=='function') { exerciseMessage='当前环境无法选择照片。';return; }
@@ -180,7 +184,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     if(typeof wx.onKeyboardConfirm==='function') wx.onKeyboardConfirm(done);
     if(typeof wx.onKeyboardComplete==='function') wx.onKeyboardComplete(done);
     const y=Math.max(12,(H-modalHeight())/2)+97-modalScroll;
-    wx.showKeyboard({defaultValue:nameDraft,maxLength:24,multiple:false,confirmHold:false,confirmType:'done',inputRect:{x:dx+36*scale,y:dy+y*scale,width:318*scale,height:48*scale},fail:()=>{cleanup();nameError='无法打开输入，请重试。';}});
+    wx.showKeyboard({defaultValue:nameDraft,maxLength:24,multiple:false,confirmHold:false,confirmType:'done',inputRect:{x:dx+36*scale,y:dy+y*scale,width:(LW-72)*scale,height:48*scale},fail:()=>{cleanup();nameError='无法打开输入，请重试。';}});
   }
   const clearBirth = () => { birthYear=null; birthMon=null; birthSide=null; };
   const startDraft = (via) => {
@@ -201,10 +205,13 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     state.animal=draft.animal;state.color=draft.color;state.adopted=true;
     draft=null;clearBirth();show('');go('home');persist();sound.play('confirm');
   };
-  function rect(x,y,w,h,r,fill,stroke,lw=1) {
+  function roundPath(x,y,w,h,r) {
     r = Math.min(r,w/2,h/2);
     g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r);
     g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath();
+  }
+  function rect(x,y,w,h,r,fill,stroke,lw=1) {
+    roundPath(x,y,w,h,r);
     if(fill){g.fillStyle=fill;g.fill();} if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke();}
   }
   function card(x,y,w,h,r=R.lg,fill=B.panel) {
@@ -239,10 +246,29 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     g.beginPath();g.arc(knob,cy,11,0,Math.PI*2);g.strokeStyle=B.rose;g.lineWidth=1.4;g.stroke();
     sliderZones.push({x,y:cy-20,w,h:40,at:vx=>Math.max(0,Math.min(1,(vx-x)/w)),set:onChange});
   }
+  // 看广告是唯一变现入口：保持主按钮原样式，只叠加周期扫光
+  function sweepButton(label,x,y,w,h,click) {
+    const now=Date.now(), sweep=Math.min(1,(now%2600)/900), r=h>=BTN.lg?16:h>=BTN.md?R.md:R.sm-2;
+    roundPath(x,y,w,h,r);
+    g.fillStyle='#ffcf52';g.fill();
+    g.strokeStyle='#e09a12';g.lineWidth=1;g.stroke();
+    const band=Math.max(38,w*0.42), travel=x-band*1.2+(w+band*2.4)*sweep;
+    g.save();
+    roundPath(x,y,w,h,r);g.clip();
+    g.translate(travel,y+h/2);g.rotate(-0.42);
+    const sheen=g.createLinearGradient(-band/2,0,band/2,0);
+    sheen.addColorStop(0,'rgba(255,255,255,0)');sheen.addColorStop(0.45,'rgba(255,252,240,0.6)');sheen.addColorStop(0.5,'rgba(255,255,255,0.95)');sheen.addColorStop(0.55,'rgba(255,252,240,0.6)');sheen.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=sheen;g.fillRect(-band/2,-h,band,h*2);
+    g.restore();
+    text(label,x+w/2,y+h/2,FS.h3,'#55300a',true,'center');
+    hit(x,y,w,h,click);
+  }
   function adButton(x,y,w,h) {
     const day=C.bjDay(Date.now()),current=active(),valid=!!current.season.id && C.validDay(current.today),count=state.real.adCounts[day]||0;
     const available=simulationHome || !!rewardedAdUnitId && typeof wx.createRewardedVideoAd==='function';
-    button(simulationHome?`模拟广告 ${count}/20`:available?`观看广告 ${count}/20`:'广告未配置',x,y,w,h,valid&&available&&!realAdBusy&&count<C.AD_LIMIT?()=>{
+    const enabled=valid&&available&&!realAdBusy&&count<C.AD_LIMIT;
+    const label=simulationHome?`模拟广告 ${count}/20`:available?`观看广告 ${count}/20`:'广告未配置';
+    const click=()=>{
       if(simulationHome) {ad={start:Date.now(),day,seasonId:simulation.start};return;}
       const season={...current.season}, mode=state.mode;
       let video, settled=false;
@@ -261,7 +287,9 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
         video.onClose(close);video.onError(fail);
         Promise.resolve(video.show()).catch(()=>Promise.resolve(video.load()).then(()=>video.show())).catch(fail);
       } catch (_) {fail();}
-    }:null,valid&&available&&!realAdBusy&&count<C.AD_LIMIT?'primary':'disabled');
+    };
+    if(enabled) sweepButton(label,x,y,w,h,click);
+    else button(label,x,y,w,h,null,'disabled');
   }
   function linesOf(t,max,size) {
     g.font=size+'px '+fontFamily;
@@ -279,7 +307,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   function wrap(t,x,y,max,spacing,color=B.dim,size=11) {
     linesOf(t,max,size).forEach((line,i)=>text(line,x,y+i*spacing,size,color));
   }
-  function clip(y,h) { g.beginPath();g.rect(0,y,W,h);g.clip(); }
+  function clip(y,h) { g.beginPath();g.rect(0,y,LW,h);g.clip(); }
   function pill(label,x,y,w,fill,ink) { rect(x,y,w,24,12,fill);text(label,x+w/2,y+12,11,ink,true,'center'); }
   function icon(kind,x,y,c) {
     const ln=(a,b,d,e)=>rule(x+a,y+b,x+d,y+e,c,1.75);
@@ -307,28 +335,28 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     }
   }
   function nav() {
-    const y=Math.max(0,H-(fullPage()?0:NAV));
-    rect(0,y,W,NAV,0,B.panel); rule(0,y,W,y,B.line);
+    const y=Math.max(0,H-(fullPage()?0:NAV)), cw=LW/5;
+    rect(0,y,LW,NAV,0,B.panel); rule(0,y,LW,y,B.line);
     [['home','生肖'],['records','记录'],['event','赛事'],['codex','血缘'],['report','战报']].forEach(([p,name],i) => {
-      const x=4+i*77,cx=x+37,on=page===p;
-      if(on) rect(cx-30,y+8,60,33,17,B.blush);
-      icon(p==='event'?'race':p,cx,y+24,on?B.pink:B.faint);
-      text(name,cx,y+54,12,on?B.pink:B.dim,on,'center');
-      hit(x,y,75,NAV,()=>go(p));
+      const x=i*cw,cx=x+cw/2,on=page===p;
+      if(on) rect(cx-30,y+10,60,34,17,B.blush);
+      icon(p==='event'?'race':p,cx,y+27,on?B.pink:B.faint);
+      text(name,cx,y+59,12,on?B.pink:B.dim,on,'center');
+      hit(x,y,cw,NAV,()=>go(p));
     });
   }
   function header(title, kicker) {
     diamond(g,26,23,4.5,B.pink); text(kicker,39,23,FS.cap,B.dim,true);
     text(title,20,54,FS.h1,B.light,true);
-    pill(simulationHome?'开发者模式':'真实数据 / 本地',258,42,112,B.honey,B.dim);
-    rule(20,77,370,77,B.line);
+    pill(simulationHome?'开发者模式':'真实数据 / 本地',LW-132,42,112,B.honey,B.dim);
+    rule(20,77,LW-20,77,B.line);
   }
   // 卡片标题行：16px 粗体标题 + 右侧 12px 主色动作 + 细分隔线，卡片内边距统一 16。
   function cardHead(title,y,action,actionClick) {
     text(title,36,y,FS.h2,B.light,true);
-    if(action) text(action,354,y,FS.sub,B.pink,true,'right');
-    rule(36,y+17,354,y+17,B.line);
-    if(actionClick) hit(20,y-18,350,36,actionClick);
+    if(action) text(action,LW-36,y,FS.sub,B.pink,true,'right');
+    rule(36,y+17,LW-36,y+17,B.line);
+    if(actionClick) hit(20,y-18,LW-40,36,actionClick);
   }
   function heart(x,y,r,fill) {
     g.beginPath();g.moveTo(x,y+r*.8);
@@ -342,21 +370,25 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     rect(x,y,w,h,h/2,B.track);
     if(n>0) rect(x,y,Math.max(3,w*n),h,h/2,color);
   }
+  // 生肖网格：列数随 LW 扩容（4→6 列），格子按可用宽度等分，不留半列空白。
   function animalTiles(x,y) {
+    const gap=7, cols=Math.min(6,Math.max(4,Math.round((LW-72+gap)/(74+gap))));
+    const tw=(LW-72-(cols-1)*gap)/cols, th=tw*73/74, stride=th+6;
     C.ZODIAC.forEach((animal,i)=>{
-      const xx=x+i%4*81, yy=y+Math.floor(i/4)*79, on=animal===state.animal;
-      rect(xx,yy,74,73,R.md,on?B.blush:B.panel,on?B.pink:B.line,on?2:1);
-      if(on) rect(xx+3,yy+3,68,67,R.md-3,null,B.blush);
-      draw(xx+37,yy+29,42,animal,undefined,state.color);text(animal,xx+37,yy+58,FS.body,on?B.pink:B.light,true,'center');
-      hit(xx,yy,74,73,()=>{if(!modal) draft={origin:page,via:'colors',animal,color:state.color};preview(animal);});
+      const xx=x+i%cols*(tw+gap), yy=y+Math.floor(i/cols)*stride, on=animal===state.animal;
+      rect(xx,yy,tw,th,R.md,on?B.blush:B.panel,on?B.pink:B.line,on?2:1);
+      if(on) rect(xx+3,yy+3,tw-6,th-6,R.md-3,null,B.blush);
+      draw(xx+tw/2,yy+th*.4,tw*.56,animal,undefined,state.color);text(animal,xx+tw/2,yy+th*.79,FS.body,on?B.pink:B.light,true,'center');
+      hit(xx,yy,tw,th,()=>{if(!modal) draft={origin:page,via:'colors',animal,color:state.color};preview(animal);});
     });
   }
   function choose(title, items, x,y, current, set) {
     text(title,x,y,FS.body,B.light,true);
+    const gap=6, w=(LW-40-(items.length-1)*gap)/items.length;
     items.forEach((s,i) => {
-      const xx=x+i*118, on=current===i;
-      rect(xx,y+17,112,44,R.md,on?B.blush:B.panel,on?B.rose:B.line);
-      text(s,xx+56,y+39,FS.body,on?B.pink:B.dim,on,'center');hit(xx,y+17,112,44,()=>set(i));
+      const xx=x+i*(w+gap), on=current===i;
+      rect(xx,y+17,w,44,R.md,on?B.blush:B.panel,on?B.rose:B.line);
+      text(s,xx+w/2,y+39,FS.body,on?B.pink:B.dim,on,'center');hit(xx,y+17,w,44,()=>set(i));
     });
   }
   const practiceSnapshot = () => event.snapshotFor(ctx, null);
@@ -391,19 +423,19 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   function contentHeight() {
     if(page==='welcome') return Math.max(40,Math.min(102,H*.12))+630;
     if(page==='preview') return Math.max(15,Math.min(65,H*.077))+679;
-    if(page==='home') return Math.min(787+grow+home.noteExtra(ctx),Math.max(0,H-NAV));
+    if(page==='home') return Math.min(757+grow+home.noteExtra(ctx),Math.max(0,H-NAV));
     if(page==='loading'||page==='login') return H;
     if(page==='records') return 377+C.SEASON_DAYS*52;
     if(page==='codex') return 412+home.learnedHeight(state)+38+Math.max(110,64+state.lineage.length*54)+312;
     if(page==='lobby') return simulationHome?620:(ranking?Math.max(520,487+ranking.results.length*42):Math.max(550,500+(eventKind==='friend'?50:0)+events.filter(e=>e.kind===eventKind).length*117));
-    if(page==='event') return 1140;
+    if(page==='event') return 1221;
     if(page==='review') return 752;
     if(page==='race') {
       if(!result) return raceMode==='event'?700:624;
       if(started||awardsAt) return H;
-      return raceMode==='event'?95+360+result.runners.length*27+24:95+285+result.runners.length*27;
+      return raceMode==='event'?95+360+result.runners.length*32+24:95+285+result.runners.length*32;
     }
-    return state.replay[state.mode]?95+276+C.fieldSize(state.replay[state.mode].field)*27:332;
+    return state.replay[state.mode]?95+276+C.fieldSize(state.replay[state.mode].field)*32:332;
   }
   function setScroll(next) {
     if(modal==='sports') modalScroll=Math.max(0,Math.min(next,Math.max(0,Math.ceil(C.SPORTS.length/2)*206-14-Math.max(0,(H-80)-104))));
@@ -432,7 +464,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     else if(page==='preview') onboarding.colorPreview(ctx);
     else if(page==='home') {
       const fit=Math.min(1,view/(787+grow+home.noteExtra(ctx)));
-      const left=(W-W*fit)/2;
+      const left=Math.max(0,(LW-LW*fit)/2);
       g.save();g.translate(left,0);g.scale(fit,fit);
       hitScale=fit;hitX=left;home.camp(ctx,now);hitScale=1;hitX=0;
       g.restore();
@@ -447,16 +479,16 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     g.restore();
     if(contentHeight()>view+.5 && view>0) {
       const track=Math.max(0,view-12), thumb=Math.min(track,Math.max(18,track*view/contentHeight()));
-      rect(384,6+(track-thumb)*scroll/(contentHeight()-view),3,thumb,1.5,'#c9b18ab0');
+      rect(LW-6,6+(track-thumb)*scroll/(contentHeight()-view),3,thumb,1.5,'#c9b18ab0');
     }
     hitOffset=0;hitLimit=H;if(!fullPage())nav();if(modal)overlays.overlay(ctx);
     if(ad) {
       hits=[];
       g.fillStyle='#000';g.fillRect(-dx/scale,-dy/scale,width/scale,height/scale);
-      text('模拟广告视频',195,H/2,16,'#888',false,'center');
+      text('模拟广告视频',LW/2,H/2,16,'#888',false,'center');
       const remaining=Math.max(0,Math.ceil((10000-(now-ad.start))/1000));
-      if(remaining) text(`${remaining} 秒`,W-22,26,14,'#fff',true,'right');
-      else button('关闭',W-82,8,64,40,()=>{
+      if(remaining) text(`${remaining} 秒`,LW-22,26,14,'#fff',true,'right');
+      else button('关闭',LW-82,8,64,40,()=>{
         if(!ad || Date.now()-ad.start<10000) return;
         const current=active(), day=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
         if(simulationHome && day===ad.day && simulation.start===ad.seasonId) {
@@ -491,6 +523,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     startRace, finishRace, practiceSnapshot, sync, editMinutes, photoExercise, editName, modalHeight, saveAudio, saveSimulation, pauseSimulation,
     eventAction, loadEvents, eventInput,
     get fontFamily() { return fontFamily; },
+    get LW() { return LW; },
     get H() { return H; }, get grow() { return grow; },
     get page() { return page; }, set page(v) { page = v; },
     get state() { return state; }, set state(v) { state = v; },
@@ -558,6 +591,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   raf(frame);
   return {
     resize, tap,
+    get LW() { return LW; },
     scrollBy(delta,x,y) {
       const wheel=findWheel(x,y);
       if(wheel && delta) wheel.step(Math.sign(delta)*Math.max(1,Math.round(Math.abs(delta)/(wheel.isYear?35:90))));

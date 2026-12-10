@@ -74,11 +74,13 @@ sound.setSfxVolume(wx.getStorageSync('zodiac-audio-sfx'));
 const saveAudio=()=>{try {wx.setStorageSync('zodiac-audio-music',sound.musicVolume());wx.setStorageSync('zodiac-audio-sfx',sound.sfxVolume());} catch (_) {}};
 sound.music('menu');
 const audio=createRaceAudio(()=>sound.context(),muted,()=>sound.sfxOut());
-let dpr, scale, dx, dy, H, grow;
+let dpr, scale, dx, dy, H, grow, LW = W;
 function resize(view) {
 width=view.width;height=view.height;density=view.density ?? density;top=view.top ?? top;bottom=view.bottom ?? bottom;
-dpr=Math.min(3,density||1);scale=Math.min(Math.max(1,width)/W,1.9);
-dx=(width-W*scale)/2;dy=top;H=Math.max(0,(height-top-bottom)/scale);
+dpr=Math.min(3,density||1);
+scale=Math.max(Math.min(width/W,height/844),.72);
+LW=Math.min(560,Math.max(W,width/scale));
+dx=Math.max(0,(width-LW*scale)/2);dy=top;H=Math.max(0,(height-top-bottom)/scale);
 grow=Math.max(0,Math.min(54,(H-844)*.7));
 const pixelsW=Math.round(width*dpr),pixelsH=Math.round(height*dpr);
 if(canvas.width!==pixelsW)canvas.width=pixelsW;
@@ -148,7 +150,7 @@ keyboardOpen=true;
 const input=e=>{if(e&&typeof e.value==='string') {if(which==='province')province=e.value.trim();else inviteCode=e.value.trim();}};
 const done=e=>{input(e);keyboardOpen=false;wx.offKeyboardInput?.(input);wx.offKeyboardConfirm?.(done);wx.offKeyboardComplete?.(done);};
 wx.onKeyboardInput?.(input);wx.onKeyboardConfirm?.(done);wx.onKeyboardComplete?.(done);
-wx.showKeyboard({defaultValue:which==='province'?province:inviteCode,maxLength:which==='province'?32:64,multiple:false,confirmType:'done',inputRect:{x:dx+30*scale,y:dy+150*scale,width:330*scale,height:44*scale},fail:()=>{done();eventMessage='无法打开输入。';}});
+wx.showKeyboard({defaultValue:which==='province'?province:inviteCode,maxLength:which==='province'?32:64,multiple:false,confirmType:'done',inputRect:{x:dx+30*scale,y:dy+150*scale,width:(LW-60)*scale,height:44*scale},fail:()=>{done();eventMessage='无法打开输入。';}});
 }
 let hits = [], sliderZones = [], scroll = 0, modalScroll = 0, hitOffset = 0, hitLimit = H, gesture, hitScale = 1, hitX = 0;
 const persist = () => { if(simulationHome) {simulationState=state;saveSimulation();return;} try { wx.setStorageSync(KEY,state.real.id?state:{...state,real:null}); } catch (_) { status = '本地存储不可用，进度只保留在本次会话。'; } };
@@ -164,7 +166,7 @@ const input=e=>{if(modal==='exercise' && e && typeof e.value==='string') exercis
 const done=e=>{input(e);keyboardOpen=false;wx.offKeyboardInput?.(input);wx.offKeyboardConfirm?.(done);wx.offKeyboardComplete?.(done);};
 wx.onKeyboardInput?.(input);wx.onKeyboardConfirm?.(done);wx.onKeyboardComplete?.(done);
 const y=244-modalScroll;
-wx.showKeyboard({defaultValue:exerciseMinutes,maxLength:4,multiple:false,confirmType:'done',inputRect:{x:dx+36*scale,y:dy+y*scale,width:318*scale,height:44*scale},fail:()=>{done();exerciseMessage='无法打开输入。';}});
+wx.showKeyboard({defaultValue:exerciseMinutes,maxLength:4,multiple:false,confirmType:'done',inputRect:{x:dx+36*scale,y:dy+y*scale,width:(LW-72)*scale,height:44*scale},fail:()=>{done();exerciseMessage='无法打开输入。';}});
 }
 function photoExercise() {
 if(choosingPhoto || typeof wx.chooseImage!=='function') { exerciseMessage='当前环境无法选择照片。';return; }
@@ -212,7 +214,7 @@ if(typeof wx.onKeyboardInput==='function') wx.onKeyboardInput(input);
 if(typeof wx.onKeyboardConfirm==='function') wx.onKeyboardConfirm(done);
 if(typeof wx.onKeyboardComplete==='function') wx.onKeyboardComplete(done);
 const y=Math.max(12,(H-modalHeight())/2)+97-modalScroll;
-wx.showKeyboard({defaultValue:nameDraft,maxLength:24,multiple:false,confirmHold:false,confirmType:'done',inputRect:{x:dx+36*scale,y:dy+y*scale,width:318*scale,height:48*scale},fail:()=>{cleanup();nameError='无法打开输入，请重试。';}});
+wx.showKeyboard({defaultValue:nameDraft,maxLength:24,multiple:false,confirmHold:false,confirmType:'done',inputRect:{x:dx+36*scale,y:dy+y*scale,width:(LW-72)*scale,height:48*scale},fail:()=>{cleanup();nameError='无法打开输入，请重试。';}});
 }
 const clearBirth = () => { birthYear=null; birthMon=null; birthSide=null; };
 const startDraft = (via) => {
@@ -233,10 +235,13 @@ if(!state.adopted || state.name===state.animal) state.name=draft.animal;
 state.animal=draft.animal;state.color=draft.color;state.adopted=true;
 draft=null;clearBirth();show('');go('home');persist();sound.play('confirm');
 };
-function rect(x,y,w,h,r,fill,stroke,lw=1) {
+function roundPath(x,y,w,h,r) {
 r = Math.min(r,w/2,h/2);
 g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r);
 g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath();
+}
+function rect(x,y,w,h,r,fill,stroke,lw=1) {
+roundPath(x,y,w,h,r);
 if(fill){g.fillStyle=fill;g.fill();} if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke();}
 }
 function card(x,y,w,h,r=R.lg,fill=B.panel) {
@@ -270,10 +275,28 @@ ellipse(g,knob,cy,11,11,'#fffaf3');
 g.beginPath();g.arc(knob,cy,11,0,Math.PI*2);g.strokeStyle=B.rose;g.lineWidth=1.4;g.stroke();
 sliderZones.push({x,y:cy-20,w,h:40,at:vx=>Math.max(0,Math.min(1,(vx-x)/w)),set:onChange});
 }
+function sweepButton(label,x,y,w,h,click) {
+const now=Date.now(), sweep=Math.min(1,(now%2600)/900), r=h>=BTN.lg?16:h>=BTN.md?R.md:R.sm-2;
+roundPath(x,y,w,h,r);
+g.fillStyle='#ffcf52';g.fill();
+g.strokeStyle='#e09a12';g.lineWidth=1;g.stroke();
+const band=Math.max(38,w*0.42), travel=x-band*1.2+(w+band*2.4)*sweep;
+g.save();
+roundPath(x,y,w,h,r);g.clip();
+g.translate(travel,y+h/2);g.rotate(-0.42);
+const sheen=g.createLinearGradient(-band/2,0,band/2,0);
+sheen.addColorStop(0,'rgba(255,255,255,0)');sheen.addColorStop(0.45,'rgba(255,252,240,0.6)');sheen.addColorStop(0.5,'rgba(255,255,255,0.95)');sheen.addColorStop(0.55,'rgba(255,252,240,0.6)');sheen.addColorStop(1,'rgba(255,255,255,0)');
+g.fillStyle=sheen;g.fillRect(-band/2,-h,band,h*2);
+g.restore();
+text(label,x+w/2,y+h/2,FS.h3,'#55300a',true,'center');
+hit(x,y,w,h,click);
+}
 function adButton(x,y,w,h) {
 const day=C.bjDay(Date.now()),current=active(),valid=!!current.season.id && C.validDay(current.today),count=state.real.adCounts[day]||0;
 const available=simulationHome || !!rewardedAdUnitId && typeof wx.createRewardedVideoAd==='function';
-button(simulationHome?`模拟广告 ${count}/20`:available?`观看广告 ${count}/20`:'广告未配置',x,y,w,h,valid&&available&&!realAdBusy&&count<C.AD_LIMIT?()=>{
+const enabled=valid&&available&&!realAdBusy&&count<C.AD_LIMIT;
+const label=simulationHome?`模拟广告 ${count}/20`:available?`观看广告 ${count}/20`:'广告未配置';
+const click=()=>{
 if(simulationHome) {ad={start:Date.now(),day,seasonId:simulation.start};return;}
 const season={...current.season}, mode=state.mode;
 let video, settled=false;
@@ -292,7 +315,9 @@ video=wx.createRewardedVideoAd({adUnitId:rewardedAdUnitId});realAdBusy=true;
 video.onClose(close);video.onError(fail);
 Promise.resolve(video.show()).catch(()=>Promise.resolve(video.load()).then(()=>video.show())).catch(fail);
 } catch (_) {fail();}
-}:null,valid&&available&&!realAdBusy&&count<C.AD_LIMIT?'primary':'disabled');
+};
+if(enabled) sweepButton(label,x,y,w,h,click);
+else button(label,x,y,w,h,null,'disabled');
 }
 function linesOf(t,max,size) {
 g.font=size+'px '+fontFamily;
@@ -310,7 +335,7 @@ return lines;
 function wrap(t,x,y,max,spacing,color=B.dim,size=11) {
 linesOf(t,max,size).forEach((line,i)=>text(line,x,y+i*spacing,size,color));
 }
-function clip(y,h) { g.beginPath();g.rect(0,y,W,h);g.clip(); }
+function clip(y,h) { g.beginPath();g.rect(0,y,LW,h);g.clip(); }
 function pill(label,x,y,w,fill,ink) { rect(x,y,w,24,12,fill);text(label,x+w/2,y+12,11,ink,true,'center'); }
 function icon(kind,x,y,c) {
 const ln=(a,b,d,e)=>rule(x+a,y+b,x+d,y+e,c,1.75);
@@ -337,27 +362,27 @@ box(-8,-9,16,18,3);[4,4,1].forEach((a,i)=>ln(-4,i*5-5,a,i*5-5));
 }
 }
 function nav() {
-const y=Math.max(0,H-(fullPage()?0:NAV));
-rect(0,y,W,NAV,0,B.panel); rule(0,y,W,y,B.line);
+const y=Math.max(0,H-(fullPage()?0:NAV)), cw=LW/5;
+rect(0,y,LW,NAV,0,B.panel); rule(0,y,LW,y,B.line);
 [['home','生肖'],['records','记录'],['event','赛事'],['codex','血缘'],['report','战报']].forEach(([p,name],i) => {
-const x=4+i*77,cx=x+37,on=page===p;
-if(on) rect(cx-30,y+8,60,33,17,B.blush);
-icon(p==='event'?'race':p,cx,y+24,on?B.pink:B.faint);
-text(name,cx,y+54,12,on?B.pink:B.dim,on,'center');
-hit(x,y,75,NAV,()=>go(p));
+const x=i*cw,cx=x+cw/2,on=page===p;
+if(on) rect(cx-30,y+10,60,34,17,B.blush);
+icon(p==='event'?'race':p,cx,y+27,on?B.pink:B.faint);
+text(name,cx,y+59,12,on?B.pink:B.dim,on,'center');
+hit(x,y,cw,NAV,()=>go(p));
 });
 }
 function header(title, kicker) {
 diamond(g,26,23,4.5,B.pink); text(kicker,39,23,FS.cap,B.dim,true);
 text(title,20,54,FS.h1,B.light,true);
-pill(simulationHome?'开发者模式':'真实数据 / 本地',258,42,112,B.honey,B.dim);
-rule(20,77,370,77,B.line);
+pill(simulationHome?'开发者模式':'真实数据 / 本地',LW-132,42,112,B.honey,B.dim);
+rule(20,77,LW-20,77,B.line);
 }
 function cardHead(title,y,action,actionClick) {
 text(title,36,y,FS.h2,B.light,true);
-if(action) text(action,354,y,FS.sub,B.pink,true,'right');
-rule(36,y+17,354,y+17,B.line);
-if(actionClick) hit(20,y-18,350,36,actionClick);
+if(action) text(action,LW-36,y,FS.sub,B.pink,true,'right');
+rule(36,y+17,LW-36,y+17,B.line);
+if(actionClick) hit(20,y-18,LW-40,36,actionClick);
 }
 function heart(x,y,r,fill) {
 g.beginPath();g.moveTo(x,y+r*.8);
@@ -372,20 +397,23 @@ rect(x,y,w,h,h/2,B.track);
 if(n>0) rect(x,y,Math.max(3,w*n),h,h/2,color);
 }
 function animalTiles(x,y) {
+const gap=7, cols=Math.min(6,Math.max(4,Math.round((LW-72+gap)/(74+gap))));
+const tw=(LW-72-(cols-1)*gap)/cols, th=tw*73/74, stride=th+6;
 C.ZODIAC.forEach((animal,i)=>{
-const xx=x+i%4*81, yy=y+Math.floor(i/4)*79, on=animal===state.animal;
-rect(xx,yy,74,73,R.md,on?B.blush:B.panel,on?B.pink:B.line,on?2:1);
-if(on) rect(xx+3,yy+3,68,67,R.md-3,null,B.blush);
-draw(xx+37,yy+29,42,animal,undefined,state.color);text(animal,xx+37,yy+58,FS.body,on?B.pink:B.light,true,'center');
-hit(xx,yy,74,73,()=>{if(!modal) draft={origin:page,via:'colors',animal,color:state.color};preview(animal);});
+const xx=x+i%cols*(tw+gap), yy=y+Math.floor(i/cols)*stride, on=animal===state.animal;
+rect(xx,yy,tw,th,R.md,on?B.blush:B.panel,on?B.pink:B.line,on?2:1);
+if(on) rect(xx+3,yy+3,tw-6,th-6,R.md-3,null,B.blush);
+draw(xx+tw/2,yy+th*.4,tw*.56,animal,undefined,state.color);text(animal,xx+tw/2,yy+th*.79,FS.body,on?B.pink:B.light,true,'center');
+hit(xx,yy,tw,th,()=>{if(!modal) draft={origin:page,via:'colors',animal,color:state.color};preview(animal);});
 });
 }
 function choose(title, items, x,y, current, set) {
 text(title,x,y,FS.body,B.light,true);
+const gap=6, w=(LW-40-(items.length-1)*gap)/items.length;
 items.forEach((s,i) => {
-const xx=x+i*118, on=current===i;
-rect(xx,y+17,112,44,R.md,on?B.blush:B.panel,on?B.rose:B.line);
-text(s,xx+56,y+39,FS.body,on?B.pink:B.dim,on,'center');hit(xx,y+17,112,44,()=>set(i));
+const xx=x+i*(w+gap), on=current===i;
+rect(xx,y+17,w,44,R.md,on?B.blush:B.panel,on?B.rose:B.line);
+text(s,xx+w/2,y+39,FS.body,on?B.pink:B.dim,on,'center');hit(xx,y+17,w,44,()=>set(i));
 });
 }
 const practiceSnapshot = () => event.snapshotFor(ctx, null);
@@ -420,19 +448,19 @@ const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,
 function contentHeight() {
 if(page==='welcome') return Math.max(40,Math.min(102,H*.12))+630;
 if(page==='preview') return Math.max(15,Math.min(65,H*.077))+679;
-if(page==='home') return Math.min(787+grow+home.noteExtra(ctx),Math.max(0,H-NAV));
+if(page==='home') return Math.min(757+grow+home.noteExtra(ctx),Math.max(0,H-NAV));
 if(page==='loading'||page==='login') return H;
 if(page==='records') return 377+C.SEASON_DAYS*52;
 if(page==='codex') return 412+home.learnedHeight(state)+38+Math.max(110,64+state.lineage.length*54)+312;
 if(page==='lobby') return simulationHome?620:(ranking?Math.max(520,487+ranking.results.length*42):Math.max(550,500+(eventKind==='friend'?50:0)+events.filter(e=>e.kind===eventKind).length*117));
-if(page==='event') return 1140;
+if(page==='event') return 1221;
 if(page==='review') return 752;
 if(page==='race') {
 if(!result) return raceMode==='event'?700:624;
 if(started||awardsAt) return H;
-return raceMode==='event'?95+360+result.runners.length*27+24:95+285+result.runners.length*27;
+return raceMode==='event'?95+360+result.runners.length*32+24:95+285+result.runners.length*32;
 }
-return state.replay[state.mode]?95+276+C.fieldSize(state.replay[state.mode].field)*27:332;
+return state.replay[state.mode]?95+276+C.fieldSize(state.replay[state.mode].field)*32:332;
 }
 function setScroll(next) {
 if(modal==='sports') modalScroll=Math.max(0,Math.min(next,Math.max(0,Math.ceil(C.SPORTS.length/2)*206-14-Math.max(0,(H-80)-104))));
@@ -461,7 +489,7 @@ else if(page==='welcome') onboarding.welcome(ctx,now);
 else if(page==='preview') onboarding.colorPreview(ctx);
 else if(page==='home') {
 const fit=Math.min(1,view/(787+grow+home.noteExtra(ctx)));
-const left=(W-W*fit)/2;
+const left=Math.max(0,(LW-LW*fit)/2);
 g.save();g.translate(left,0);g.scale(fit,fit);
 hitScale=fit;hitX=left;home.camp(ctx,now);hitScale=1;hitX=0;
 g.restore();
@@ -476,16 +504,16 @@ else race.report(ctx);
 g.restore();
 if(contentHeight()>view+.5 && view>0) {
 const track=Math.max(0,view-12), thumb=Math.min(track,Math.max(18,track*view/contentHeight()));
-rect(384,6+(track-thumb)*scroll/(contentHeight()-view),3,thumb,1.5,'#c9b18ab0');
+rect(LW-6,6+(track-thumb)*scroll/(contentHeight()-view),3,thumb,1.5,'#c9b18ab0');
 }
 hitOffset=0;hitLimit=H;if(!fullPage())nav();if(modal)overlays.overlay(ctx);
 if(ad) {
 hits=[];
 g.fillStyle='#000';g.fillRect(-dx/scale,-dy/scale,width/scale,height/scale);
-text('模拟广告视频',195,H/2,16,'#888',false,'center');
+text('模拟广告视频',LW/2,H/2,16,'#888',false,'center');
 const remaining=Math.max(0,Math.ceil((10000-(now-ad.start))/1000));
-if(remaining) text(`${remaining} 秒`,W-22,26,14,'#fff',true,'right');
-else button('关闭',W-82,8,64,40,()=>{
+if(remaining) text(`${remaining} 秒`,LW-22,26,14,'#fff',true,'right');
+else button('关闭',LW-82,8,64,40,()=>{
 if(!ad || Date.now()-ad.start<10000) return;
 const current=active(), day=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
 if(simulationHome && day===ad.day && simulation.start===ad.seasonId) {
@@ -519,6 +547,7 @@ show, go, persist, active, currentTraining, currentAttributes, skinText, startDr
 startRace, finishRace, practiceSnapshot, sync, editMinutes, photoExercise, editName, modalHeight, saveAudio, saveSimulation, pauseSimulation,
 eventAction, loadEvents, eventInput,
 get fontFamily() { return fontFamily; },
+get LW() { return LW; },
 get H() { return H; }, get grow() { return grow; },
 get page() { return page; }, set page(v) { page = v; },
 get state() { return state; }, set state(v) { state = v; },
@@ -586,6 +615,7 @@ get inviteCode() { return inviteCode; }, set inviteCode(v) { inviteCode = v; }
 raf(frame);
 return {
 resize, tap,
+get LW() { return LW; },
 scrollBy(delta,x,y) {
 const wheel=findWheel(x,y);
 if(wheel && delta) wheel.step(Math.sign(delta)*Math.max(1,Math.round(Math.abs(delta)/(wheel.isYear?35:90))));
@@ -630,7 +660,7 @@ if(family) fontFamily=`"${String(family).replace(/"/g,'')}", "PingFang SC", "Mic
 module.exports = { mount, setFontFamily };
 },
 './ui-kit': (module, require) => {
-const W = 390, KEY = 'zodiac-five-days-v1', NAV = 68;
+const W = 390, KEY = 'zodiac-five-days-v1', NAV = 78;
 const B = {
 bg:'#fbf6ef', panel:'#fff', line:'#ece1d2', light:'#3b3125', dim:'#6b5c48', faint:'#7c6d5a',
 pink:'#8a6412', blush:'#f9e3b2', rose:'#e9c87d', mint:'#a9d8bd', leaf:'#3f6b52',
@@ -667,37 +697,37 @@ const d=Math.floor(seconds/86400), h=Math.floor(seconds%86400/3600), m=Math.floo
 return `第 ${today+1} 日 · 剩余 ${d}天${h}时${m}分${s}秒`;
 }
 const homeNote = ctx => [ctx.status || stepRule,ctx.storageNotice()].filter(Boolean).join('\n');
-const noteExtra = ctx => (ctx.linesOf(homeNote(ctx),318,11).length-1)*14;
+const noteExtra = ctx => (ctx.linesOf(homeNote(ctx),ctx.LW-72,11).length-1)*14;
 function camp(ctx, now) {
-const { state, simulation, simulationHome, active, currentTraining, currentAttributes, draw, card, icon, text, hit, show, button, g, heart, pill, bar, wrap, adButton, grow, rect, rule, cardHead, feeding, fontFamily, rewardedAdUnitId } = ctx;
+const { state, simulation, simulationHome, active, currentTraining, currentAttributes, draw, card, icon, text, hit, show, button, g, heart, pill, bar, wrap, adButton, grow, rect, rule, cardHead, feeding, fontFamily, rewardedAdUnitId, LW } = ctx;
 const current=simulationHome?{season:{id:simulation.start?'simulation':'',start:simulation.start},days:C.rewardDays(simulation.days,state.real.exercise.days),today:C.seasonDay(C.bjDay(now),simulation.start)}:active();
 const {season,days,today}=current;
 const demo=simulationHome || state.mode==='demo', live=C.validDay(today), day=live?C.dayPlus(season.start,today):null;
 const bonus=day ? state[state.mode].bonus[day]||0 : 0;
 const steps=day ? C.rewardDays(days,state[state.mode].bonus)[day] : undefined;
 const goal=live?C.dailyGoal(today):null;
-card(20,20,52,52,R.md); icon('menu',46,38,B.light); text('菜单',46,59,FS.cap,B.light,true,'center');
-hit(20,20,52,52,()=>show('menu'));
-text(`星期${'日一二三四五六'[new Date(C.dateMs(C.bjDay(now))).getUTCDay()]}`,370,30,FS.sub,B.dim,false,'right');
+card(13,13,52,52,R.md); icon('menu',39,31,B.light); text('菜单',39,52,FS.cap,B.light,true,'center');
+hit(13,13,52,52,()=>show('menu'));
+text(`星期${'日一二三四五六'[new Date(C.dateMs(C.bjDay(now))).getUTCDay()]}`,LW-13,24,FS.sub,B.dim,false,'right');
 const countdown=seasonLabel(season,today,demo,now);
-text(countdown,370,53,FS.body,B.light,true,'right');
-button(simulationHome?'开发者模式':'微信运动',288,69,82,BTN.sm,()=>show(simulationHome?'simulation':'source'),'subtle');
+text(countdown,LW-13,47,FS.body,B.light,true,'right');
+button(simulationHome?'开发者模式':'微信运动',LW-95,63,82,BTN.sm,()=>show(simulationHome?'simulation':'source'),'subtle');
 const canCheckin=state.checkin.last!==C.bjDay(Date.now());
-ellipse(g,343,151,27,27,'#fdf7ea');
-g.beginPath();g.arc(343,151,27,0,Math.PI*2);g.strokeStyle=canCheckin?B.rose:B.line;g.lineWidth=1.4;g.stroke();
-text('签到',343,145,FS.sub,B.light,true,'center');
-text(`第${state.checkin.index+1}天`,343,160,FS.cap,canCheckin?B.pink:B.faint,false,'center');
-if(canCheckin) ellipse(g,365,133,4,4,B.pink);
-hit(316,124,54,54,()=>{ctx.checkinMessage='';show('checkin');});
-const cx=195, cy=169+grow*.56;
+ellipse(g,LW-40,145,27,27,'#fdf7ea');
+g.beginPath();g.arc(LW-40,145,27,0,Math.PI*2);g.strokeStyle=canCheckin?B.rose:B.line;g.lineWidth=1.4;g.stroke();
+text('签到',LW-40,139,FS.sub,B.light,true,'center');
+text(`第${state.checkin.index+1}天`,LW-40,154,FS.cap,canCheckin?B.pink:B.faint,false,'center');
+if(canCheckin) ellipse(g,LW-18,127,4,4,B.pink);
+hit(LW-67,118,54,54,()=>{ctx.checkinMessage='';show('checkin');});
+const cx=LW/2, cy=169+grow*.56;
 const aura=g.createRadialGradient(cx,cy,8,cx,cy,108);
 const worn=C.wornSkin(state);
 aura.addColorStop(0,worn?worn.tint+'6b':'#fbeed6');aura.addColorStop(1,'#fbf6ef00');
 ellipse(g,cx,cy,112,110,aura);
 ellipse(g,cx,cy+89,74,8,'#5c452838');
-[[98,-30,5],[282,7,6],[107,39,3],[264,-55,3],[292,51,4]].forEach(([x,y,s],i)=>diamond(g,x,cy+y,s,i%2?'#e3cfa4':'#efd0dc'));
-for(const [x,y,r,c] of [[156,-77,10,'#e5a2b9'],[184,-90,13,'#e9aec2'],[216,-80,11,'#e4a3ba'],[237,-58,6,'#edc0ce']]) {
-heart(x,cy+y+Math.sin(now/650+x)*2,r,c);
+[[-97,-30,5],[87,7,6],[-88,39,3],[69,-55,3],[97,51,4]].forEach(([x,y,s],i)=>diamond(g,cx+x,cy+y,s,i%2?'#e3cfa4':'#efd0dc'));
+for(const [x,y,r,c] of [[-39,-77,10,'#e5a2b9'],[-11,-90,13,'#e9aec2'],[21,-80,11,'#e4a3ba'],[42,-58,6,'#edc0ce']]) {
+heart(cx+x,cy+y+Math.sin(now/650+cx+x)*2,r,c);
 }
 const elapsed=feeding && feeding.animal===state.animal ? Math.max(0,now-feeding.start) : feedDuration;
 const chewing=elapsed>=750 && elapsed<1800;
@@ -705,93 +735,94 @@ const bounce=chewing?Math.abs(Math.sin((elapsed-750)/110))*5:elapsed>=1800 && el
 draw(cx,cy-bounce,190,state.animal,now,state.color,chewing?Math.sin((elapsed-750)/110)*.035:0,elapsed>=feedDuration);
 if(elapsed<750) {
 const p=Math.min(1,elapsed/750), eased=p*p*(3-2*p);
-text(feeding.icon,305-105*eased,cy+55-45*eased-Math.sin(p*Math.PI)*25,26*(1-.4*eased),B.light,false,'center');
+text(feeding.icon,cx+110-105*eased,cy+55-45*eased-Math.sin(p*Math.PI)*25,26*(1-.4*eased),B.light,false,'center');
 }
-card(20,cy+18,62,62,R.md);
-text('🥕',41,cy+38,22,B.light,false,'center');
-text(`×${Object.values(state.snacks).reduce((a,b)=>a+b,0)}`,72,cy+36,FS.cap,B.dim,true,'right');
-text('点心',51,cy+67,FS.cap,B.light,true,'center');
-hit(20,cy+18,62,62,()=>{if(!feeding || Date.now()-feeding.start>=feedDuration) show('snacks');});
-const nameY=296+grow;
+card(13,cy+18,62,62,R.md);
+text('🥕',34,cy+38,22,B.light,false,'center');
+text(`×${Object.values(state.snacks).reduce((a,b)=>a+b,0)}`,65,cy+36,FS.cap,B.dim,true,'right');
+text('点心',44,cy+67,FS.cap,B.light,true,'center');
+hit(13,cy+18,62,62,()=>{if(!feeding || Date.now()-feeding.start>=feedDuration) show('snacks');});
+const nameY=286+grow;
 const quality=state.qualities[state.animal]||'普通';
 const qualityStyle={普通:['#fbe3a3','#785a28'],稀有:['#dceefa','#37658a'],神奇:['#e9ddf7','#704d90'],极品:['#ffe0c5','#a2512a']}[quality];
 if(elapsed<feedBubbleStart || elapsed>=feedDuration) {
 const nameSize=Math.min(23,Math.floor(150/Array.from(state.name).length));
 g.font='bold '+nameSize+'px '+fontFamily;
-const nameW=g.measureText(state.name).width, left=Math.round((W-(nameW+12+70))/2);
+const nameW=g.measureText(state.name).width, left=Math.round((LW-(nameW+12+70))/2);
 text(state.name,left,nameY,nameSize,B.light,true);
 pill(quality,left+nameW+12,nameY-12,70,qualityStyle[0],qualityStyle[1]);
 }
-const sy=333+grow;
-card(20,sy,350,163+noteExtra(ctx));
-text(simulationHome?'今天 · 模拟步数':'今天',36,sy+17,FS.sub,simulationHome?B.pink:B.dim,true);
+const sy=318+grow;
+card(13,sy,LW-26,163+noteExtra(ctx));
+text(simulationHome?'今天 · 模拟步数':'今天',29,sy+17,FS.sub,simulationHome?B.pink:B.dim,true);
 const stepText=steps===undefined?(demo?'0':'—'):num(steps);
-text(stepText,35,sy+53,stepText.length>10?Math.max(16,Math.floor(400/stepText.length)):39,B.light,true);
+text(stepText,28,sy+53,stepText.length>10?Math.max(16,Math.floor(400/stepText.length)):39,B.light,true);
 const tw=g.measureText(stepText).width;
-text(goal?`/ ${num(goal)} 步`:season.id?'/ 赛季外':'/ 未同步',Math.min(266,43+tw),sy+63,FS.h3,B.light,true);
-bar(36,sy+84,318,8,goal?(steps||0)/goal:0,B.mint);
-rule(36,sy+103,354,sy+103,B.line);
+text(goal?`/ ${num(goal)} 步`:season.id?'/ 赛季外':'/ 未同步',Math.min(LW-117,36+tw),sy+63,FS.h3,B.light,true);
+bar(29,sy+84,LW-58,8,goal?(steps||0)/goal:0,B.mint);
+rule(29,sy+103,LW-29,sy+103,B.line);
 const suggestions=['散步','慢跑','爬楼梯','舒展身体','轻快步行','骑行','原地踏步'];
 const suggestion=suggestions[Math.floor(C.dateMs(C.bjDay(now))/C.DAY)%suggestions.length];
-text(`今日运动建议：${suggestion}（非运动记录）`,36,sy+118,FS.sub,B.light,true);
-text(simulationHome?`模拟任务 · 运动补充 ${num(day?state.real.exercise.days[day]||0:0)} · 不计入微信运动`:`自报估算 ${num(day?state[state.mode].exercise.days[day]||0:0)} · 旧奖励 ${num(bonus)}`,36,sy+134,FS.cap,B.leaf,true);
+text(`今日运动建议：${suggestion}（非运动记录）`,29,sy+118,FS.sub,B.light,true);
+text(simulationHome?`模拟任务 · 运动补充 ${num(day?state.real.exercise.days[day]||0:0)} · 不计入微信运动`:`自报估算 ${num(day?state[state.mode].exercise.days[day]||0:0)} · 旧奖励 ${num(bonus)}`,29,sy+134,FS.cap,B.leaf,true);
 const note=homeNote(ctx);
-wrap(note,36,sy+151,318,14,B.dim,FS.cap);
+wrap(note,29,sy+151,LW-58,14,B.dim,FS.cap);
 const ay=sy+173+noteExtra(ctx);
-card(20,ay,350,170);
+card(13,ay,LW-26,194);
 cardHead('训练能力',ay+20,`可分配 ${currentTraining().points} 点  ›`,()=>show('training'));
 const attributes=currentAttributes();
 C.ATTRIBUTES.forEach((label,i)=>{
-const ry=ay+49+i*16;
-text(label,36,ry,FS.cap,B.dim,true);
+const ry=ay+48+i*21;
+text(label,29,ry,FS.cap,B.dim,true);
 const value=attributes[i];
-bar(126,ry-4,160,8,value/C.ATTRIBUTE_CAPS[i],['#db8fa5','#80bda9','#d6ac70','#a494c6','#83b4cf','#e0be65'][i]);
+bar(119,ry-4,LW-224,8,value/C.ATTRIBUTE_CAPS[i],['#db8fa5','#80bda9','#d6ac70','#a494c6','#83b4cf','#e0be65'][i]);
 if(currentTraining().points>0) {
-rect(293,ry-7,14,14,7,B.blush);
-text('+',300,ry,FS.body,B.pink,true,'center');
-hit(289,ry-8,22,16,()=>show('training'));
+rect(LW-90,ry-7,14,14,7,B.blush);
+text('+',LW-83,ry,FS.body,B.pink,true,'center');
+hit(LW-94,ry-8,22,16,()=>show('training'));
 }
-text(num(value),354,ry,FS.sub,B.light,true,'right');
+text(num(value),LW-29,ry,FS.sub,B.light,true,'right');
 });
-text('每日达标获得 2 点 · 点击训练能力分配',36,ay+154,FS.cap,B.dim);
-const by=ay+181;
-adButton(20,by,184,BTN.lg);
-button('运动定制计划',216,by,154,BTN.lg,()=>{ctx.exerciseMessage='';show('exercise');},'blue');
-text(simulationHome?'模拟广告 · 奖励仅限模拟':rewardedAdUnitId?'完整观看后领取奖励':'广告未配置，不发放奖励',112,by+43,FS.cap,B.dim,false,'center');
+text('每日达标获得 2 点 · 点击训练能力分配',29,ay+176,FS.cap,B.dim);
+const by=ay+204, btnH=54, gap=12;
+const leftW=Math.round((LW-26-gap)*.54), rightX=13+leftW+gap, rightW=LW-26-gap-leftW;
+adButton(13,by,leftW,btnH);
+button('运动定制计划',rightX,by,rightW,btnH,()=>{ctx.exerciseMessage='';show('exercise');},'blue');
+text(simulationHome?'模拟广告 · 奖励仅限模拟':rewardedAdUnitId?'完整观看后领取奖励':'广告未配置，不发放奖励',13+leftW/2,by+45,FS.cap,B.dim,false,'center');
 if(elapsed>=feedBubbleStart && elapsed<feedDuration) {
 const pop=Math.min(1,(elapsed-feedBubbleStart)/200);
 g.save();g.globalAlpha=pop*Math.min(1,(feedDuration-elapsed)/300);
-rect(69,cy+97,252,52,16,'#fff9f5',B.rose);
-polygon(g,[[185,cy+97],[197,cy+88],[205,cy+97]],'#fff9f5');
-text('这个点心真好吃，',195,cy+113,13,B.pink,true,'center');
-text('我的身体更加健康了！',195,cy+133,13,B.pink,true,'center');
-heart(315,cy+91,5,'#e5a2b9');
+rect(LW/2-126,cy+97,252,52,16,'#fff9f5',B.rose);
+polygon(g,[[LW/2-10,cy+97],[LW/2+2,cy+88],[LW/2+10,cy+97]],'#fff9f5');
+text('这个点心真好吃，',LW/2,cy+113,13,B.pink,true,'center');
+text('我的身体更加健康了！',LW/2,cy+133,13,B.pink,true,'center');
+heart(LW-75,cy+91,5,'#e5a2b9');
 g.restore();
 }
 }
 function records(ctx) {
-const { state, active, header, card, text, rect, pill, rule, wrap, button, go } = ctx;
+const { state, active, header, card, text, rect, pill, rule, wrap, button, go, LW } = ctx;
 const {season,days:baseDays,today}=active(), demo=ctx.simulationHome||state.mode==='demo', days=C.rewardDays(baseDays,state[state.mode].bonus);
 header('十五日记录',seasonLabel(season,today,demo,Date.now()));
-if(!season.id) { card(20,95,350,90);text('赛季未配置 · 微信运动未同步',36,140,FS.body,B.dim,true);return; }
-card(20,95,350,90);
+if(!season.id) { card(20,95,LW-40,90);text('赛季未配置 · 微信运动未同步',36,140,FS.body,B.dim,true);return; }
+card(20,95,LW-40,90);
 text('达标进度（含自报估算与旧奖励）',36,116,FS.sub,B.dim,true);
 text(num(Object.values(days).reduce((sum,steps)=>sum+steps,0)),36,151,26,B.light,true);
-pill('十五日累计',264,135,88,B.blush,B.pink);
-card(20,198,350,61+C.SEASON_DAYS*52);
-text('日期',36,221,FS.sub,B.dim,true);text('达标进度 / 目标',354,221,FS.sub,B.dim,true,'right');
+pill('十五日累计',LW-126,135,88,B.blush,B.pink);
+card(20,198,LW-40,61+C.SEASON_DAYS*52);
+text('日期',36,221,FS.sub,B.dim,true);text('达标进度 / 目标',LW-36,221,FS.sub,B.dim,true,'right');
 for(let i=0;i<C.SEASON_DAYS;i++) {
 const d=C.dayPlus(season.start,i), y=239+i*52, on=today===i;
-if(on) rect(30,y,330,47,R.sm,'#fdf3de');
-else rule(36,y+47,354,y+47,B.line);
+if(on) rect(30,y,LW-60,47,R.sm,'#fdf3de');
+else rule(36,y+47,LW-36,y+47,B.line);
 text(demo?`模拟第 ${i+1} 日`:d,40,y+24,FS.body,on?B.pink:B.light,true);
 if(on) text(demo?'模拟':'今日',demo?140:143,y+24,FS.cap,B.pink,true);
-text(days[d]===undefined?'—':num(days[d]),296,y+24,FS.body,days[d]===undefined?B.dim:B.light,false,'right');
-text('/ '+num(C.dailyGoal(i)),306,y+24,FS.sub,B.dim);
+text(days[d]===undefined?'—':num(days[d]),LW-92,y+24,FS.body,days[d]===undefined?B.dim:B.light,false,'right');
+text('/ '+num(C.dailyGoal(i)),LW-36,y+24,FS.sub,B.dim,false,'right');
 }
 const end=282+C.SEASON_DAYS*52;
-wrap(stepRule,36,end,318,18,B.dim,FS.sub);
-button('返回生肖营地',20,end+24,350,BTN.lg,()=>go('home'),'primary');
+wrap(stepRule,36,end,LW-72,18,B.dim,FS.sub);
+button('返回生肖营地',20,end+24,LW-40,BTN.lg,()=>go('home'),'primary');
 }
 function learnedSkills(state) {
 const counts=new Map();
@@ -804,27 +835,27 @@ return list;
 }
 const learnedHeight = state => { const n=learnedSkills(state).length; return n ? 66+n*30+34 : 96; };
 function codex(ctx) {
-const { state, header, card, text, draw, currentTraining, currentAttributes, button, show, startDraft, wrap } = ctx;
+const { state, header, card, text, draw, currentTraining, currentAttributes, button, show, startDraft, wrap, LW } = ctx;
 header('生肖血缘','当前伙伴 / 技能 / 历代');
-card(20,94,350,110);
+card(20,94,LW-40,110);
 text(`当前生肖 · ${state.animal}`,36,122,20,B.light,true);
 text(`品质 ${state.qualities[state.animal]||'普通'} · ${palette(state.animal,state.color).label}`,36,151,FS.body,B.dim);
 const training=currentTraining(), points=training.points+training.attributes.reduce((sum,value)=>sum+value,0);
 text(`伙伴名字 · ${state.name}`,36,178,FS.body,B.pink,true);
-draw(310,150,72,state.animal,undefined,state.color);
-card(20,218,350,180);
+draw(LW-80,150,72,state.animal,undefined,state.color);
+card(20,218,LW-40,180);
 text('生肖专属技能',36,244,FS.h2,B.light,true);
-text(`智慧 ${currentAttributes()[C.WISDOM]} · 每 ${(C.skillInterval(currentAttributes()[C.WISDOM])/1000).toFixed(1)} 秒释放`,353,244,FS.cap,B.dim,false,'right');
+text(`智慧 ${currentAttributes()[C.WISDOM]} · 每 ${(C.skillInterval(currentAttributes()[C.WISDOM])/1000).toFixed(1)} 秒释放`,LW-36,244,FS.cap,B.dim,false,'right');
 C.fixedSkills(state.animal).forEach((skill,i)=>text(`${skill.name} · ${C.PHASES[i]}减少 0.12 秒`,36,275+i*35,FS.body,B.dim));
 const learned=learnedSkills(state), top=412, height=learnedHeight(state);
-card(20,top,350,height);
+card(20,top,LW-40,height);
 text('习得技能',36,top+26,FS.h2,B.light,true);
-text(`共 ${state.skills.length} 个`,354,top+26,FS.sub,B.dim,false,'right');
+text(`共 ${state.skills.length} 个`,LW-36,top+26,FS.sub,B.dim,false,'right');
 if(!learned.length) text('尚未习得，完成步数任务或看广告可获得',36,top+62,FS.body,B.dim);
 learned.forEach((skill,i)=>text(`${skill.name} ×${skill.count} · ${C.PHASES[skill.phase]}减少 ${(skill.count*skill.bonus/1000).toFixed(2)} 秒`,36,top+56+i*30,FS.body,B.leaf));
 text('技能可重复获得并无限叠加，越多越强。',36,top+height+14,FS.cap,B.dim);
 const historyTop=top+height+38, historyHeight=Math.max(110,64+state.lineage.length*54);
-card(20,historyTop,350,historyHeight);
+card(20,historyTop,LW-40,historyHeight);
 text('历代伙伴 · 领养记录',36,historyTop+26,FS.h2,B.light,true);
 if(!state.lineage.length) text('暂无领养记录',36,historyTop+54,FS.sub,B.dim);
 state.lineage.forEach((animal,i)=>{
@@ -832,17 +863,18 @@ const y=historyTop+56+i*54;
 draw(58,y,40,animal,undefined,'original');
 text(`第 ${i+1} 代 · ${animal}${i===state.lineage.length-1&&animal===state.animal?' · 当前':''}`,91,y-8,FS.body,B.light,true);
 text('生肖领养记录',91,y+12,FS.cap,B.dim);
-button('查看详情',270,y-20,84,BTN.sm,()=>{ctx.lineageIndex=i;show('lineageDetail');},'subtle');
+button('查看详情',LW-120,y-20,84,BTN.sm,()=>{ctx.lineageIndex=i;show('lineageDetail');},'subtle');
 });
 const end=historyTop+historyHeight;
-card(20,end+14,350,120);
+card(20,end+14,LW-40,120);
 text('训练师等级',36,end+40,FS.h2,B.light,true);
 text(`${state.name} · Lv.${1+Math.floor(points/10)}`,36,end+72,FS.h2,B.leaf,true);
 text(`本模式本赛季已获得 ${points} 点 · 每 10 点升一级`,36,end+102,FS.sub,B.dim);
 text('旧存档无法还原更早历史。',36,end+158,FS.cap,B.dim);
-button('选择生肖',20,end+180,169,BTN.lg,()=>startDraft('animals'),'primary');
-button('更换配色',201,end+180,169,BTN.lg,()=>startDraft('colors'),'blue');
-wrap('每日步数达标的运动打卡与完整观看广告，都会随机获得任意非本命技能；技能自动生效于本地练习赛。',36,end+256,318,19,B.dim,FS.sub);
+const halfW=(LW-40-12)/2;
+button('选择生肖',20,end+180,halfW,BTN.lg,()=>startDraft('animals'),'primary');
+button('更换配色',20+halfW+12,end+180,halfW,BTN.lg,()=>startDraft('colors'),'blue');
+wrap('每日步数达标的运动打卡与完整观看广告，都会随机获得任意非本命技能；技能自动生效于本地练习赛。',36,end+256,LW-72,19,B.dim,FS.sub);
 }
 module.exports = { stepRule, seasonLabel, homeNote, noteExtra, camp, records, codex, learnedSkills, learnedHeight };
 },
@@ -851,100 +883,101 @@ const C = require('./core');
 const { W, B, R, FS, BTN } = require('./ui-kit');
 const { ellipse, diamond, palette } = require('./art');
 function introView(ctx, now) {
-const { g, rect, H, introStart } = ctx;
+const { rect, H, introStart, LW } = ctx;
 const progress=Math.min(1,Math.max(0,(now-introStart)/2000));
-const y=H-56, x=75, w=240, h=8;
+const y=H-56, x=(LW-240)/2, w=240, h=8;
 rect(x,y,w,h,4,'#333');
 if(progress>0) rect(x,y,Math.max(h,w*progress),h,4,'#fff');
 }
 function loginView(ctx, now) {
-const { g, H, text, draw, button, go, state, introAnimals, fontFamily } = ctx;
+const { g, H, text, draw, button, go, state, introAnimals, fontFamily, LW } = ctx;
 const titleY=Math.max(72,Math.min(150,H*0.17));
 const titleParts=[['你',42],['运动',34],['了',42],['吗？',34]];
 const titleWidths=titleParts.map(([t,s])=>{g.font='bold '+s+'px '+fontFamily;return g.measureText(t).width;});
-let titleX=195-titleWidths.reduce((a,b)=>a+b,0)/2;
+let titleX=LW/2-titleWidths.reduce((a,b)=>a+b,0)/2;
 const titleBase=titleY+17;
 g.fillStyle=B.light; g.textBaseline='bottom'; g.textAlign='left';
 titleParts.forEach(([t,s],i)=>{ g.font='bold '+s+'px '+fontFamily; g.fillText(t,titleX,titleBase); titleX+=titleWidths[i]; });
 g.textBaseline='middle';
 const buttonY=Math.min(H-84,Math.max(H*0.72,titleY+230));
-const size=Math.max(42,Math.min(68,W*0.175));
+const size=Math.max(42,Math.min(68,LW*0.175));
 const bandTop=titleY+55, bandBottom=buttonY-40, half=Math.max(size*.5+40,(bandBottom-bandTop)/2);
-const radius=Math.max(52,Math.min(112,W*0.29,half-size*.5)), cy=(bandTop+bandBottom)/2;
+const radius=Math.max(52,Math.min(112,LW*0.29,half-size*.5)), cy=(bandTop+bandBottom)/2;
 introAnimals.map((animal,i) => {
 const angle=-now/900+i*Math.PI*2/5;
 const hop=Math.abs(Math.sin(now/130+i*2.1));
-return { animal, x:195+Math.cos(angle)*radius, y:cy+Math.sin(angle)*radius-hop*10, size:size-hop*4 };
+return { animal, x:LW/2+Math.cos(angle)*radius, y:cy+Math.sin(angle)*radius-hop*10, size:size-hop*4 };
 }).sort((a,b)=>a.y-b.y).forEach(item => {
 ellipse(g,item.x,item.y+item.size*.42,item.size*.2,item.size*.06,'#5c45280f');
 draw(item.x,item.y,item.size,item.animal,now,'original');
 });
-button('开始运动',110,buttonY,170,BTN.lg,()=>go(state.adopted?'home':'welcome'),'primary',21);
-text('快点行动起来，运动使人快乐！',195,Math.min(H-16,buttonY+BTN.lg+20),FS.sub,B.dim,true,'center');
+button('开始运动',(LW-170)/2,buttonY,170,BTN.lg,()=>go(state.adopted?'home':'welcome'),'primary',21);
+text('快点行动起来，运动使人快乐！',LW/2,Math.min(H-16,buttonY+BTN.lg+20),FS.sub,B.dim,true,'center');
 }
 function welcome(ctx, now) {
-const { g, H, text, draw, button, startDraft } = ctx;
-const y=Math.max(40,Math.min(102,H*.12));
-text('十二生肖 · 十五日竞速',195,y+20,FS.h1,B.light,true,'center');
-text('星 岭 赛 季  /  01',195,y+63,FS.cap,B.pink,true,'center');
+const { g, H, text, draw, button, startDraft, LW } = ctx;
+const y=Math.max(40,Math.min(102,H*.12)), cx=LW/2;
+text('十二生肖 · 十五日竞速',cx,y+20,FS.h1,B.light,true,'center');
+text('星 岭 赛 季  /  01',cx,y+63,FS.cap,B.pink,true,'center');
 const cy=y+218;
-ellipse(g,195,cy+108,69,8,'#5c45280f');
-const aura=g.createRadialGradient(195,cy,15,195,cy,135);
+ellipse(g,cx,cy+108,69,8,'#5c45280f');
+const aura=g.createRadialGradient(cx,cy,15,cx,cy,135);
 aura.addColorStop(0,'#fbeed8');aura.addColorStop(1,'#fbf6ef00');
-ellipse(g,195,cy,135,131,aura);
-[[99,-32,6],[293,5,5],[110,52,4],[275,-54,4]].forEach(([x,yy,r],i)=>diamond(g,x,cy+yy,r,i%2?B.sky:B.rose));
-draw(195,cy,222,'龙',now);
-text('选一位生肖伙伴，一起迈出第一步。',195,y+383,FS.h3,B.light,true,'center');
-text('记录每日步数，踏上十五日星岭赛道。',195,y+414,FS.body,B.dim,false,'center');
-button('开始',20,y+462,350,BTN.lg,()=>startDraft('birth'),'primary');
-button('直接手选生肖',20,y+529,350,BTN.md,()=>startDraft('animals'));
-text('无需登录即可体验 · 出生信息不保存',195,y+608,FS.sub,B.dim,false,'center');
+ellipse(g,cx,cy,135,131,aura);
+[[-96,-32,6],[98,5,5],[-85,52,4],[80,-54,4]].forEach(([x,yy,r],i)=>diamond(g,cx+x,cy+yy,r,i%2?B.sky:B.rose));
+draw(cx,cy,222,'龙',now);
+text('选一位生肖伙伴，一起迈出第一步。',cx,y+383,FS.h3,B.light,true,'center');
+text('记录每日步数，踏上十五日星岭赛道。',cx,y+414,FS.body,B.dim,false,'center');
+button('开始',20,y+462,LW-40,BTN.lg,()=>startDraft('birth'),'primary');
+button('直接手选生肖',20,y+529,LW-40,BTN.md,()=>startDraft('animals'));
+text('无需登录即可体验 · 出生信息不保存',cx,y+608,FS.sub,B.dim,false,'center');
 }
 function colorPreview(ctx) {
-const { g, rect, H, button, text, draft, draw, card, rule, hit, show, state, cancelPreview } = ctx;
-const y=Math.max(15, Math.min(65,H*.077)), cy=y+253;
+const { g, rect, H, button, text, draft, draw, card, rule, hit, show, state, cancelPreview, LW } = ctx;
+const y=Math.max(15, Math.min(65,H*.077)), cy=y+253, cx=LW/2;
 button('返回',20,y,59,BTN.md,cancelPreview);
-text('选择伙伴的配色',195,y+70,FS.h1,B.light,true,'center');
-text('左右切换，或点下方色点即刻预览',195,y+105,FS.body,B.dim,false,'center');
+text('选择伙伴的配色',cx,y+70,FS.h1,B.light,true,'center');
+text('左右切换，或点下方色点即刻预览',cx,y+105,FS.body,B.dim,false,'center');
 const coat=palette(draft.animal,draft.color);
-const aura=g.createRadialGradient(195,cy,12,195,cy,126);
+const aura=g.createRadialGradient(cx,cy,12,cx,cy,126);
 aura.addColorStop(0,coat.pair[0]+'59');aura.addColorStop(1,'#fbf6ef00');
-ellipse(g,195,cy,125,127,aura);
-ellipse(g,195,cy+103,64,7,'#5c45280f');
-diamond(g,125,cy-79,6,B.rose);diamond(g,266,cy+52,6,B.sky);
-draw(195,cy,226,draft.animal,null,draft.color);
+ellipse(g,cx,cy,125,127,aura);
+ellipse(g,cx,cy+103,64,7,'#5c45280f');
+diamond(g,cx-70,cy-79,6,B.rose);diamond(g,cx+71,cy+52,6,B.sky);
+draw(cx,cy,226,draft.animal,null,draft.color);
 const cycle = step => { const i=C.COLOR_IDS.indexOf(draft.color);draft.color=C.COLOR_IDS[(i+step+C.COLOR_IDS.length)%C.COLOR_IDS.length]; };
-for (const [x,step] of [[18,-1],[319,1]]) {
+for (const [x,step] of [[18,-1],[LW-71,1]]) {
 card(x,cy-34,53,68,R.md);
 rule(x+26+step*5,cy,x+26-step*4,cy-8,B.pink,2.4);
 rule(x+26+step*5,cy,x+26-step*4,cy+8,B.pink,2.4);
 hit(x,cy-34,53,68,()=>cycle(step));
 }
-text(`${draft.via==='birth'?'本命生肖':'生肖'} · ${draft.animal}`,195,y+398,FS.sheet,B.light,true,'center');
-text(`${coat.label}  /  ${C.COLOR_IDS.indexOf(draft.color)+1} · ${C.COLOR_IDS.length}`,195,y+435,FS.body,B.pink,true,'center');
+text(`${draft.via==='birth'?'本命生肖':'生肖'} · ${draft.animal}`,cx,y+398,FS.sheet,B.light,true,'center');
+text(`${coat.label}  /  ${C.COLOR_IDS.indexOf(draft.color)+1} · ${C.COLOR_IDS.length}`,cx,y+435,FS.body,B.pink,true,'center');
 C.COLOR_IDS.forEach((id,i)=>{
-const x=67+i*64,on=draft.color===id, option=palette(draft.animal,id);
+const x=cx-128+i*64,on=draft.color===id, option=palette(draft.animal,id);
 if(on) rect(x-28,y+463,56,64,R.md,'#fdf2e0',B.rose);
 ellipse(g,x,y+484,13,13,option.pair[0]);
 ellipse(g,x+4,y+487,5,5,option.pair[1]);
 text(option.label,x,y+512,FS.cap,on?B.pink:B.dim,on,'center');
 hit(x-30,y+461,60,68,()=>{draft.color=id;});
 });
-text('配色只改变外观，不影响步数与比赛成绩。',195,y+562,FS.sub,B.dim,false,'center');
-button(state.adopted?'使用此配色':'选定这位伙伴',20,y+604,350,BTN.lg,()=>show('confirm'),'primary');
+text('配色只改变外观，不影响步数与比赛成绩。',cx,y+562,FS.sub,B.dim,false,'center');
+button(state.adopted?'使用此配色':'选定这位伙伴',20,y+604,LW-40,BTN.lg,()=>show('confirm'),'primary');
 }
 function birthView(ctx, y, h) {
-const { text, wrap, rect, rule, hit, button, preview, clearBirth, draft, show, wheelZones, birthYear, birthMon, birthSide, hitOffset, hitLimit } = ctx;
+const { text, wrap, rect, rule, hit, button, preview, clearBirth, draft, show, wheelZones, birthYear, birthMon, birthSide, hitOffset, hitLimit, LW } = ctx;
 const today=C.bjDay(Date.now()), yearMax=Math.min(C.lastYear,Number(today.slice(0,4)));
 const choice=C.birthMonth(birthYear,birthMon,today,birthSide);
 const cutoff=C.birthMonth(birthYear,birthMon,today);
-text('出生年月',195,y+45,FS.h1,B.light,true,'center');
-wrap('请选择出生年月，以春节为界计算本命生肖。出生信息仅在本机使用，不保存、不上传。',36,y+98,318,22,B.dim,FS.body);
-text('出生年份',116,y+199,FS.body,B.light,true,'center');
-text('出生月份',274,y+199,FS.body,B.light,true,'center');
+const x0=40, span=LW-80, colW=(span-6)/2, mid=LW/2;
+text('出生年月',mid,y+45,FS.h1,B.light,true,'center');
+wrap('请选择出生年月，以春节为界计算本命生肖。出生信息仅在本机使用，不保存、不上传。',36,y+98,LW-72,22,B.dim,FS.body);
+text('出生年份',x0+colW/2,y+199,FS.body,B.light,true,'center');
+text('出生月份',x0+colW+6+colW/2,y+199,FS.body,B.light,true,'center');
 const cy=y+275;
-rect(40,cy-22,310,44,22,B.blush);
-rule(195,cy-94+28,195,cy+70,B.line);
+rect(x0,cy-22,span,44,22,B.blush);
+rule(mid,cy-94+28,mid,cy+70,B.line);
 function wheel(x,w,value,base,min,max,label,set) {
 const c=value==null?Math.min(max,base):value;
 function choose(v) { if(v>=min && v<=max) { set(v);ctx.birthSide=null; } }
@@ -956,20 +989,21 @@ hit(x,yy-22,w,44,()=>choose(v));
 });
 wheelZones.push({ x,w,y:Math.max(0,cy-66-hitOffset),end:Math.min(hitLimit,cy+66-hitOffset), step:delta=>choose(Math.max(min,Math.min(max,(value??c)+delta))), min,max,base:c,choose, isYear:label==='年' });
 }
-wheel(40,152,birthYear,2000,C.firstYear,yearMax,'年',v=>{ctx.birthYear=v;});
-wheel(198,152,birthMon,6,1,12,'月',v=>{ctx.birthMon=v;});
+wheel(x0,colW,birthYear,2000,C.firstYear,yearMax,'年',v=>{ctx.birthYear=v;});
+wheel(x0+colW+6,colW,birthMon,6,1,12,'月',v=>{ctx.birthMon=v;});
 if(cutoff.status==='boundary') {
-text(`本月 ${cutoff.day} 日是春节，你出生在：`,195,y+371,FS.body,B.light,true,'center');
-button('春节前',36,y+392,148,BTN.md,()=>{ctx.birthSide='before';},birthSide==='before'?'primary':'outline');
-button('春节当天及之后',200,y+392,170,BTN.md,()=>{ctx.birthSide='after';},birthSide==='after'?'primary':'outline');
+text(`本月 ${cutoff.day} 日是春节，你出生在：`,mid,y+371,FS.body,B.light,true,'center');
+const bw=(LW-72-16)/2;
+button('春节前',36,y+392,bw,BTN.md,()=>{ctx.birthSide='before';},birthSide==='before'?'primary':'outline');
+button('春节当天及之后',36+bw+16,y+392,LW-72-16-bw,BTN.md,()=>{ctx.birthSide='after';},birthSide==='after'?'primary':'outline');
 } else {
 const label={ pending:'点击数字或滑动滚轮选择。', future:'不能选择未来的出生年月。', unsupported:'历表不支持该年月，请手选。', ok:`你的本命生肖 · ${choice.animal}` }[choice.status];
-text(label,195,y+373,FS.body,choice.status==='future'?B.pink:B.dim,choice.status==='ok','center');
+text(label,mid,y+373,FS.body,choice.status==='future'?B.pink:B.dim,choice.status==='ok','center');
 }
 const next=choice.status==='ok'?()=>preview(choice.animal):null;
-button('下一步',36,y+h-151,318,BTN.lg,next,next?'primary':'disabled');
-button('跳过 · 手选生肖',36,y+h-91,318,BTN.md,()=>{clearBirth();draft.via='animals';show('animals');});
-text(`支持 ${C.firstYear}–${C.lastYear} 年 · 其他年份可手选生肖`,195,y+h-28,FS.cap,B.dim,false,'center');
+button('下一步',36,y+h-151,LW-72,BTN.lg,next,next?'primary':'disabled');
+button('跳过 · 手选生肖',36,y+h-91,LW-72,BTN.md,()=>{clearBirth();draft.via='animals';show('animals');});
+text(`支持 ${C.firstYear}–${C.lastYear} 年 · 其他年份可手选生肖`,mid,y+h-28,FS.cap,B.dim,false,'center');
 }
 module.exports = { introView, loginView, welcome, colorPreview, birthView };
 },
@@ -977,102 +1011,10 @@ module.exports = { introView, loginView, welcome, colorPreview, birthView };
 const C = require('./core');
 const E = require('./week-event');
 const BOTS = require('./week-bots');
-const { B, R, FS, BTN, NAV, num, ticks, trackPreview } = require('./ui-kit');
+const { B, R, FS, BTN, NAV, num, ticks } = require('./ui-kit');
 const { polygon } = require('./art');
+const { eventInfo, snapshotFor, openEventPrep, startEventRace, lockEventEntry, startFriendRace, createFriendRoom, recordEventResult, recordFriendResult, loadWeekStore, saveWeekStore } = require('./week-store');
 const kinds=[['national','全国赛'],['province','省赛'],['daily','日赛'],['friend','好友赛']];
-const weekStoreKey = ctx => 'zodiac-week-event-v1:' + (ctx.simulationHome ? 'sim' : 'formal') + ':' + ctx.state.mode;
-const validWeekStore = value => !!value && typeof value === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(value.week || '');
-function loadWeekStore(ctx, info) {
-const key = weekStoreKey(ctx);
-const { wx } = ctx;
-if (ctx.weekCache.key !== key) {
-let raw = null;
-try { raw = wx.getStorageSync(key); } catch (_) {}
-ctx.weekCache = { key, data: validWeekStore(raw) ? raw : { week: info ? info.key : '', ready: null, result: null, friend: null } };
-}
-if (info && ctx.weekCache.data.week !== info.key) ctx.weekCache.data = { week: info.key, ready: null, result: null, friend: null };
-return ctx.weekCache.data;
-}
-function saveWeekStore(ctx) {
-try { ctx.wx.setStorageSync(ctx.weekCache.key, ctx.weekCache.data); ctx.weekNote = ''; }
-catch (_) { ctx.weekNote = '本机存储不可用，赛事准备只保留在本次会话。'; }
-}
-function eventInfo(ctx, now = Date.now()) {
-const info = E.weekInfo(C.bjDay(now));
-if (!info) return null;
-const store = loadWeekStore(ctx, info);
-if (store.ready && store.ready.week !== info.key) store.ready = null;
-if (store.result && store.result.week !== info.key) store.result = null;
-if (store.friend && store.friend.week !== info.key) store.friend = null;
-const steps = E.weeklySteps(ctx.active().days || {}, info.key);
-return { info, store, steps, group: E.groupFor(steps), track: E.trackIndex(info.key), field: E.fieldState(info.key), status: ctx.simulationHome ? 'sim' : E.statusAt(now, info.raceAt) };
-}
-const snapshotFor = (ctx, track) => ({ ...C.standardSnapshot({ animal: ctx.state.animal, mode: ctx.state.mode, total: 0, noQi: true, train: ctx.state.train, timing: ctx.state.timing, color: ctx.state.color, attributes: C.trainWithSkin(ctx.state, ctx.currentTraining().attributes), skills: ctx.state.skills, laneSeed: Math.floor(Math.random() * 4294967296) }), track: Number.isInteger(track) ? track : (trackPreview ?? 0) });
-function openEventPrep(ctx) { ctx.raceMode = 'event'; ctx.result = null; ctx.scroll = 0; ctx.go('race'); }
-function startEventRace(ctx) {
-const ev = eventInfo(ctx);
-if (!ev) return;
-if (!ev.store.ready) { openEventPrep(ctx); return; }
-ctx.startRace(ev.store.ready.snapshot, false, 'event');
-}
-function lockEventEntry(ctx) {
-const ev = eventInfo(ctx);
-if (!ev || ev.status === 'closed') return;
-ctx.weekCache.data.ready = { week: ev.info.key, track: ev.track, at: Date.now(), snapshot: snapshotFor(ctx, ev.track) };
-saveWeekStore(ctx);
-ctx.sound.play('confirm');
-ctx.go('event');
-}
-function startFriendRace(ctx) {
-const ev = eventInfo(ctx);
-if (!ev || !ev.store.friend) return;
-ctx.weekNote = '';
-ctx.startRace(snapshotFor(ctx, ev.track), false, 'friend');
-}
-function createFriendRoom(ctx) {
-const ev = eventInfo(ctx);
-if (!ev) return;
-const seats = [{ name: '你', animal: ctx.state.animal }, ...BOTS.mates(ev.info.key, E.GROUPS.indexOf(ev.group), 11)];
-ctx.weekCache.data.friend = { week: ev.info.key, code: E.roomCode(Date.now()), at: Date.now() + 10 * 60000, seats, result: null };
-saveWeekStore(ctx);
-ctx.sound.play('confirm');
-}
-function recordEventResult(ctx) {
-const info = E.weekInfo(C.bjDay(Date.now()));
-if (!info) return;
-const store = loadWeekStore(ctx, info);
-const review = E.reviewOf(ctx.result, ctx.cues);
-if (!review) return;
-const first = !(store.result && store.result.week === info.key);
-const best = first ? review.rank : Math.min(store.result.best || 99, review.rank);
-const ev = eventInfo(ctx);
-const board = ev ? BOTS.roster(ev.info.key, E.GROUPS.indexOf(ev.group), review.ms) : null;
-store.result = { ...review, week: info.key, at: Date.now(), track: ctx.result.snapshot.track, best, groupRank: board ? board.myRank : review.rank, groupSize: board ? board.size : 0 };
-saveWeekStore(ctx);
-if (first) grantEventReward(ctx);
-}
-function grantEventReward(ctx) {
-const { state, simulation, simulationHome, persist } = ctx;
-if (simulationHome) {
-simulation.training = { ...simulation.training, points: Math.min(100000, (simulation.training.points || 0) + 1) };
-} else {
-const bucket = state[state.mode];
-bucket.training = { ...bucket.training, points: Math.min(100000, (bucket.training.points || 0) + 1) };
-}
-const snack = C.SNACKS[Math.floor(Math.random() * C.SNACKS.length)];
-state.snacks = { ...state.snacks, [snack]: Math.min(1000000, (state.snacks[snack] || 0) + 1) };
-persist();
-ctx.weekNote = `完赛奖励已发放：训练点 +1 · ${snack} ×1`;
-}
-function recordFriendResult(ctx) {
-const info = E.weekInfo(C.bjDay(Date.now()));
-if (!info) return;
-const store = loadWeekStore(ctx, info);
-const review = E.reviewOf(ctx.result, ctx.cues);
-if (!review || !store.friend) return;
-store.friend.result = { rank: review.rank, ms: review.ms, at: Date.now() };
-saveWeekStore(ctx);
-}
 function eventPrimary(ctx, ev) {
 const ready = !!ev.store.ready, done = !!ev.store.result;
 if (ev.status === 'closed') return done ? { label: '查看本周复盘', action: () => ctx.go('review'), kind: 'primary' } : { label: '本周赛事已结束', action: null, kind: 'disabled' };
@@ -1082,212 +1024,223 @@ if (ready) return { label: '进入本周比赛', action: () => startEventRace(ct
 return { label: '报名并准备', action: () => openEventPrep(ctx), kind: 'primary' };
 }
 function eventPage(ctx, now) {
-const { simulationHome, header, rect, text, rule, pill, button, card, wrap, go } = ctx;
+const { simulationHome, header, rect, text, rule, pill, button, card, wrap, go, LW } = ctx;
 header('赛事大厅', '每 周 一 赛   /   WEEKLY CUP');
 const ev = eventInfo(ctx, now);
 if (!ev) return;
 const y = 88, { info, store, group, track, status, steps } = ev;
 const ready = !!store.ready, done = !!store.result;
 const board = BOTS.roster(info.key, E.GROUPS.indexOf(group), done ? store.result.ms : null);
-rect(20, y, 350, 196, R.lg, '#fdf4e6', B.line);
+rect(20, y, LW - 40, 196, R.lg, '#fdf4e6', B.line);
 const tag = simulationHome ? (ready ? '已就绪' : '本地模拟赛事') : ready ? '已就绪' : status === 'upcoming' ? '报名中' : status === 'open' ? '开赛中' : '已结束';
 pill(tag, 34, y + 16, tag === '本地模拟赛事' ? 88 : 58, B.blush, B.pink);
 const clock = status === 'sim' ? '模拟 · 随时开赛' : status === 'upcoming' ? '距开赛 ' + E.countdown(info.raceAt - now) : status === 'open' ? '进行中 · 剩 ' + E.countdown(info.raceAt + 6 * 3600000 - now) : '本周已结束';
-text(clock, 354, y + 28, 11, B.dim, true, 'right');
+text(clock, LW - 36, y + 28, 11, B.dim, true, 'right');
 text(`第 ${info.weekNo} 周 · ${E.TRACKS[track]}`, 36, y + 56, 19, B.pink, true);
 text(`周日 20:00 · 12 道 · 约 60 秒 · 场地 ${ev.field}`, 36, y + 78, 11, B.dim);
-rule(36, y + 90, 354, y + 90, B.line);
+rule(36, y + 90, LW - 36, y + 90, B.line);
 text(`步数分组 · ${group.name}（本周 ${num(steps)} 步）`, 36, y + 108, 13, B.light, true);
 text(done ? `本周最佳 · 第 ${store.result.best} 名 · 奖励已发放` : '奖励：训练点 +1 · 点心 ×1（完赛发放）', 36, y + 128, 11, B.dim);
 const main = eventPrimary(ctx, ev);
-button(main.label, 34, y + 140, 322, 44, main.action, main.kind);
-button('本地练习赛 · 虚拟对手，不计入赛事', 20, 289, 350, BTN.md, () => { ctx.raceMode = 'practice'; ctx.result = null; go('race'); });
-const fy = 341;
-card(20, fy, 350, 132, R.lg);
-text(simulationHome ? '好友房 · 本地模拟' : '好友赛 · 线上', 36, fy + 22, FS.h2, B.light, true);
+button(main.label, 34, y + 140, LW - 68, 44, main.action, main.kind);
+const CARD_H = 114, CARD_GAP = 12;
+let cy = 296;
+card(20, cy, LW - 40, CARD_H, R.lg);
+text('本地练习赛 · 虚拟对手', 36, cy + 22, FS.h2, B.light, true);
+text('当前训练数据 · 11 位虚拟对手 · 不计入赛事', 36, cy + 44, 11, B.dim);
+button('开始', 36, cy + 62, LW - 72, 40, () => { ctx.raceMode = 'practice'; ctx.result = null; go('race'); }, 'outline');
+cy += CARD_H + CARD_GAP;
+card(20, cy, LW - 40, CARD_H, R.lg);
+text(simulationHome ? '好友房 · 本地模拟' : '好友赛 · 线上', 36, cy + 22, FS.h2, B.light, true);
 if (simulationHome) {
 const room = store.friend;
 if (!room) {
-text('6 位房间码 · 最多 12 人 · 成绩不上传', 36, fy + 46, 11, B.dim);
-button('创建好友房', 36, fy + 64, 318, 40, () => createFriendRoom(ctx), 'primary');
+text('6 位房间码 · 最多 12 人 · 成绩不上传', 36, cy + 44, 11, B.dim);
+button('创建好友房', 36, cy + 62, LW - 72, 40, () => createFriendRoom(ctx), 'primary');
 } else {
-text(`房间码 ${room.code}`, 36, fy + 46, 15, B.pink, true);
 const left = room.at - now;
-text(left > 0 ? '距开赛 ' + E.countdown(left) : '已到开赛时间', 354, fy + 46, 11, B.dim, true, 'right');
-const mate = room.seats[1] ? room.seats[1].name.slice(0, 6) : '';
-text(`${room.seats.length} / 12 已就绪${mate ? ` · ${mate} 等` : ''}${room.result ? ` · 上局第 ${room.result.rank} 名` : ''}`, 36, fy + 66, 11, B.dim);
-button(left > 0 ? '立即开赛' : '进入好友赛', 36, fy + 84, 150, 40, () => startFriendRace(ctx), 'primary');
-button('解散房间', 196, fy + 84, 158, 40, () => { ctx.weekCache.data.friend = null; saveWeekStore(ctx); }, 'outline');
+text(`房间码 ${room.code} · ${room.seats.length} / 12 已就绪`, 36, cy + 44, 11, B.dim);
+text(left > 0 ? '距开赛 ' + E.countdown(left) : '已到开赛时间', LW - 36, cy + 22, 11, B.dim, true, 'right');
+const bw = (LW - 72 - 10) / 2;
+button(left > 0 ? '立即开赛' : '进入好友赛', 36, cy + 62, bw, 40, () => startFriendRace(ctx), 'primary');
+button('解散房间', 36 + bw + 10, cy + 62, bw, 40, () => { ctx.weekCache.data.friend = null; saveWeekStore(ctx); }, 'outline');
 }
 } else {
-text('通过邀请码参加，名次由服务端结算', 36, fy + 46, 11, B.dim);
-button('好友赛 · 线上邀请码', 36, fy + 68, 318, 40, () => { ctx.eventKind = 'friend'; go('lobby'); }, 'primary');
+text('通过邀请码参加，名次由服务端结算', 36, cy + 44, 11, B.dim);
+button('好友赛 · 线上邀请码', 36, cy + 62, LW - 72, 40, () => { ctx.eventKind = 'friend'; go('lobby'); }, 'primary');
 }
-card(20, 485, 350, 96, R.lg);
-text(simulationHome ? '线上赛事 · 正式模式可用' : '线上步数赛事', 36, 507, FS.h2, B.light, true);
-text(simulationHome ? '模拟模式不连接服务，成绩不上传' : '全国赛 / 省赛 / 日赛 · 服务端结算', 36, 529, 11, B.dim);
-button(simulationHome ? '查看赛事说明' : '进入线上赛事', 36, 543, 318, 38, () => go('lobby'), 'outline');
+cy += CARD_H + CARD_GAP;
+card(20, cy, LW - 40, CARD_H, R.lg);
+text(simulationHome ? '线上赛事 · 正式模式可用' : '线上步数赛事', 36, cy + 22, FS.h2, B.light, true);
+text(simulationHome ? '模拟模式不连接服务，成绩不上传' : '全国赛 / 省赛 / 日赛 · 服务端结算', 36, cy + 44, 11, B.dim);
+button(simulationHome ? '查看赛事说明' : '进入线上赛事', 36, cy + 62, LW - 72, 40, () => go('lobby'), 'outline');
+cy += CARD_H + CARD_GAP;
 if (done) {
 const groupRank = store.result.groupRank || store.result.rank;
 const groupSize = store.result.groupSize || board.size;
-card(20, 593, 350, 96, R.lg, '#fdf4e6');
-text('本周成绩', 36, 615, FS.h3, B.light, true);
-text(`第 ${store.result.rank} 名 · 同组第 ${groupRank}`, 36, 641, 18, B.pink, true);
-text(`12 道 · ${num(groupSize)} 人参赛 · ${E.TRACKS[store.result.track] || ''}`, 36, 665, 11, B.dim);
-button('查看复盘', 246, 611, 108, 40, () => go('review'), 'primary');
+card(20, cy, LW - 40, 96, R.lg, '#fdf4e6');
+text('本周成绩', 36, cy + 22, FS.h3, B.light, true);
+text(`第 ${store.result.rank} 名 · 同组第 ${groupRank}`, 36, cy + 48, 18, B.pink, true);
+text(`12 道 · ${num(groupSize)} 人参赛 · ${E.TRACKS[store.result.track] || ''}`, 36, cy + 72, 11, B.dim);
+button('查看复盘', LW - 144, cy + 18, 108, 40, () => go('review'), 'primary');
 } else {
-wrap(ctx.weekNote || '每周日 20:00 自动开赛；开赛前锁定训练、技能与出招快照。', 20, 593, 350, 18, B.dim, FS.cap);
+wrap(ctx.weekNote || '每周日 20:00 自动开赛；开赛前锁定训练、技能与出招快照。', 20, cy + 5, LW - 40, 18, B.dim, FS.cap);
 }
-const by = 705;
+const by = cy + 112;
 text(`同组排行 · ${group.name}`, 20, by, FS.h2, B.light, true);
-text(`${num(board.size)} 人参赛 · 在线 ${num(board.online)}`, 354, by, FS.cap, B.dim, true, 'right');
+text(`${num(board.size)} 人参赛 · 在线 ${num(board.online)}`, LW - 36, by, FS.cap, B.dim, true, 'right');
 const listH = 40 + board.top.length * 30 + 30;
-rect(20, by + 18, 350, listH, R.lg, B.panel, B.line);
+rect(20, by + 18, LW - 40, listH, R.lg, B.panel, B.line);
 board.top.forEach((item, i) => {
 const ty = by + 18 + 26 + i * 30;
-if (i % 2 === 0) rect(26, ty - 13, 338, 26, R.sm, '#f8f3e8');
+if (i % 2 === 0) rect(26, ty - 13, LW - 52, 26, R.sm, '#f8f3e8');
 text(String(i + 1).padStart(2, '0'), 36, ty, FS.cap, i < 3 ? B.pink : B.faint, true);
 text(item.name, 64, ty, FS.cap, B.light);
-text(item.animal, 196, ty, FS.cap, B.dim);
-text(ticks(item.ms), 264, ty, FS.cap, B.pink, true);
-text(`${num(item.steps)} 步`, 354, ty, FS.cap, B.dim, false, 'right');
+text(item.animal, LW - 200, ty, FS.cap, B.dim);
+text(ticks(item.ms), LW - 130, ty, FS.cap, B.pink, true);
+text(`${num(item.steps)} 步`, LW - 36, ty, FS.cap, B.dim, false, 'right');
 });
 const yourY = by + 18 + 26 + board.top.length * 30;
 if (done) {
-rect(26, yourY - 13, 338, 26, R.sm, '#fde8f0');
+rect(26, yourY - 13, LW - 52, 26, R.sm, '#fde8f0');
 text(`第 ${store.result.groupRank || store.result.rank} 名`, 36, yourY, FS.cap, B.pink, true);
 text('你', 128, yourY, FS.cap, B.pink, true);
-text(ticks(store.result.ms), 264, yourY, FS.cap, B.pink, true);
-text(`${num(store.result.groupSize || board.size)} 人同组`, 354, yourY, FS.cap, B.dim, false, 'right');
+text(ticks(store.result.ms), LW - 130, yourY, FS.cap, B.pink, true);
+text(`${num(store.result.groupSize || board.size)} 人同组`, LW - 36, yourY, FS.cap, B.dim, false, 'right');
 } else {
 text('你还没参赛 · 完赛后这里显示同组名次', 36, yourY, FS.cap, B.dim);
 }
 const feedTop = by + 18 + listH + 26;
 text('刚刚完赛', 20, feedTop, FS.h2, B.light, true);
 const feed = BOTS.feed(info.key, now, E.GROUPS.indexOf(group));
-rect(20, feedTop + 16, 350, 96, R.lg, B.panel, B.line);
+rect(20, feedTop + 16, LW - 40, 96, R.lg, B.panel, B.line);
 feed.forEach((item, i) => {
 text(`「${item.name}」 ${item.animal} · ${ticks(item.ms)}`, 36, feedTop + 40 + i * 26, FS.sub, B.dim);
 });
 }
 function eventPrep(ctx) {
-const { state, header, rect, text, rule, button, choose, show, persist, wrap } = ctx;
+const { state, header, rect, text, rule, button, choose, show, persist, wrap, LW } = ctx;
 const ev = eventInfo(ctx);
 if (!ev) return;
 const { info, group, track, steps } = ev;
 header('本周赛事 · 赛前准备', `第 ${info.weekNo} 周   /   WEEKLY CUP`);
 const y = 95;
-rect(20, y, 350, 158, R.lg, '#f6f0e3', B.line);
+rect(20, y, LW - 40, 158, R.lg, '#f6f0e3', B.line);
 text(`${E.TRACKS[track]} · ${group.name}`, 36, y + 26, FS.h2, B.light, true);
 text(`本周 ${num(steps)} 步 · 12 道 · 约 60 秒`, 36, y + 50, FS.sub, B.leaf);
 text(ev.status === 'sim' ? '模拟赛 · 随时可开赛' : ev.status === 'upcoming' ? `距开赛 ${E.countdown(info.raceAt - Date.now())}` : '比赛进行中', 36, y + 74, FS.sub, B.dim);
 text(`场地 ${ev.field} · 完赛奖励：训练点 +1 / 点心 ×1`, 36, y + 98, FS.cap, B.dim);
-const pts = [[36, y + 128], [120, y + 120], [195, y + 124], [270, y + 114], [354, y + 120]];
-polygon(ctx.g, pts.concat([[354, y + 148], [36, y + 148]]), '#e9dfc9');
+const edge = 36, span = LW - 72;
+const pts = [[edge, y + 128], [edge + span * .265, y + 120], [LW / 2, y + 124], [edge + span * .735, y + 114], [LW - edge, y + 120]];
+polygon(ctx.g, pts.concat([[LW - edge, y + 148], [edge, y + 148]]), '#e9dfc9');
 for (let i = 1; i < pts.length; i++) rule(...pts[i - 1], ...pts[i], '#a08a60', 1.7);
-C.PHASES.forEach((phase, i) => text(phase, 36 + i * 110, y + 142, FS.cap, B.dim));
+C.PHASES.forEach((phase, i) => text(phase, 36 + i * (span / 3), y + 142, FS.cap, B.dim));
 text('01 / 训练能力（比赛时锁定）', 20, 262, FS.body, B.light, true);
-button(`分配训练点 · 剩余 ${ctx.currentTraining().points}`, 20, 279, 350, BTN.md, () => show('training'));
+button(`分配训练点 · 剩余 ${ctx.currentTraining().points}`, 20, 279, LW - 40, BTN.md, () => show('training'));
 choose('02 / 出招时机（指定路段自动释放）', C.PHASES, 20, 341, state.timing, i => { state.timing = i; persist(); });
 text('03 / 技能加成（按路段自动生效）', 20, 424, FS.body, B.light, true);
 const bonus = C.skillBonus(state.animal, state.skills) || [0, 0, 0];
+const boxStep = (LW - 40) / 3, boxW = boxStep - 6;
 C.PHASES.forEach((phase, i) => {
-const x = 20 + i * 118;
-rect(x, 442, 112, 44, R.md, B.panel, B.line);
-text(phase, x + 56, 455, FS.cap, B.dim, false, 'center');
-text(`-${(bonus[i] / 1000).toFixed(2)} 秒`, x + 56, 474, FS.body, B.leaf, true, 'center');
+const x = 20 + i * boxStep;
+rect(x, 442, boxW, 44, R.md, B.panel, B.line);
+text(phase, x + boxW / 2, 455, FS.cap, B.dim, false, 'center');
+text(`-${(bonus[i] / 1000).toFixed(2)} 秒`, x + boxW / 2, 474, FS.body, B.leaf, true, 'center');
 });
-button('锁定并报名', 20, 504, 350, BTN.lg, () => lockEventEntry(ctx), 'primary');
-button('返回赛事大厅', 20, 566, 350, BTN.md, () => ctx.go('event'));
-wrap('锁定后使用当前训练、技能与出招快照参赛；成绩只保存在本机，不上传。', 20, 622, 350, 18, B.dim, FS.cap);
+button('锁定并报名', 20, 504, LW - 40, BTN.lg, () => lockEventEntry(ctx), 'primary');
+button('返回赛事大厅', 20, 566, LW - 40, BTN.md, () => ctx.go('event'));
+wrap('锁定后使用当前训练、技能与出招快照参赛；成绩只保存在本机，不上传。', 20, 622, LW - 40, 18, B.dim, FS.cap);
 }
 function reviewPage(ctx) {
-const { header, rect, text, card, button, wrap, go } = ctx;
+const { header, rect, text, card, button, wrap, go, LW } = ctx;
 const ev = eventInfo(ctx);
 header('赛事复盘', ev ? `第 ${ev.info.weekNo} 周   /   REVIEW` : 'REVIEW');
 const r = ev && ev.store.result;
 const y = 95;
 if (!r) {
-rect(20, y, 350, 150, R.lg, B.panel, B.line);
-text('本周还没有比赛成绩', 195, y + 56, FS.h2, B.light, true, 'center');
-text('完成一场本周赛事后，这里会给出分段与建议。', 195, y + 88, FS.sub, B.dim, false, 'center');
-button('返回赛事大厅', 20, y + 168, 350, BTN.lg, () => go('event'), 'primary');
+rect(20, y, LW - 40, 150, R.lg, B.panel, B.line);
+text('本周还没有比赛成绩', LW / 2, y + 56, FS.h2, B.light, true, 'center');
+text('完成一场本周赛事后，这里会给出分段与建议。', LW / 2, y + 88, FS.sub, B.dim, false, 'center');
+button('返回赛事大厅', 20, y + 168, LW - 40, BTN.lg, () => go('event'), 'primary');
 return;
 }
-card(20, y, 350, 112, R.lg, '#fdf4e6');
+card(20, y, LW - 40, 112, R.lg, '#fdf4e6');
 text(`第 ${r.rank} 名`, 36, y + 36, 30, B.pink, true);
 text(`用时 ${ticks(r.ms)} · 同组第 ${r.groupRank || r.rank} / ${num(r.groupSize || r.field)} 人`, 36, y + 70, FS.sub, B.dim);
 text(`${E.TRACKS[r.track] || ''} · ${r.at ? C.bjDay(r.at) : ''} · 冠军 ${r.winner ? r.winner.animal : ''}`, 36, y + 92, FS.cap, B.dim);
 text('分段耗时', 20, 236, FS.h2, B.light, true);
 (r.splits || []).forEach((ms, i) => {
 const top = 256 + i * 34, best = (r.winner && r.winner.splits && r.winner.splits[i]) || ms;
-rect(20, top, 350, 28, R.sm, '#f8f3e8');
+rect(20, top, LW - 40, 28, R.sm, '#f8f3e8');
 text(E.PHASES[i], 36, top + 14, FS.sub, B.light, true);
 text(ticks(ms), 196, top + 14, FS.sub, B.pink, true);
-text(`冠军 ${ticks(best)}`, 354, top + 14, FS.cap, B.dim, true, 'right');
+text(`冠军 ${ticks(best)}`, LW - 36, top + 14, FS.cap, B.dim, true, 'right');
 });
 text('关键事件', 20, 380, FS.h2, B.light, true);
 if (!r.events || !r.events.length) text('本场没有超越或被攻击的记录。', 36, 406, FS.sub, B.dim);
 (r.events || []).slice(0, 4).forEach((event, i) => text(`+${(event.at / 1000).toFixed(1)} 秒 · ${event.text}`, 36, 404 + i * 24, FS.sub, B.dim));
 const sy = 506;
-card(20, sy, 350, 96, R.lg, '#f6f0e3');
+card(20, sy, LW - 40, 96, R.lg, '#f6f0e3');
 text('下周建议', 36, sy + 24, FS.h2, B.light, true);
-wrap(E.suggestionOf(r), 36, sy + 50, 318, 20, B.dim, FS.sub);
-button('回看本场', 20, 618, 169, BTN.md, () => { if (ev.store.ready) ctx.startRace(ev.store.ready.snapshot, true, 'event'); }, ev.store.ready ? 'primary' : 'disabled');
-button('返回赛事大厅', 201, 618, 169, BTN.md, () => go('event'));
-button('重跑本周赛事', 20, 674, 350, BTN.md, () => openEventPrep(ctx));
+wrap(E.suggestionOf(r), 36, sy + 50, LW - 72, 20, B.dim, FS.sub);
+const halfW = (LW - 40 - 12) / 2;
+button('回看本场', 20, 618, halfW, BTN.md, () => { if (ev.store.ready) ctx.startRace(ev.store.ready.snapshot, true, 'event'); }, ev.store.ready ? 'primary' : 'disabled');
+button('返回赛事大厅', 20 + halfW + 12, 618, halfW, BTN.md, () => go('event'));
+button('重跑本周赛事', 20, 674, LW - 40, BTN.md, () => openEventPrep(ctx));
 }
 function lobby(ctx) {
-const { simulationHome, header, H, rect, wrap, button, card, text, rule, competition, go, kinds: list, eventKind, events, ranking } = ctx;
+const { simulationHome, header, H, rect, wrap, button, card, text, rule, competition, go, kinds: list, eventKind, events, ranking, LW } = ctx;
 if(simulationHome) {
 header('本地模拟赛事','开发模拟 · 不连接网络');
 const oy=Math.max(0,Math.round((H-NAV-95-386)/2)-71);
-wrap('模拟训练数据与虚拟对手，不上传成绩，不代表真实赛事。',20,166+oy,350,20,B.dim,FS.body);
-button('本地练习赛 · 虚拟对手',20,206+oy,350,BTN.lg,()=>go('race'),'primary');
-card(20,284+oy,350,96);
-wrap('练习赛使用当前训练数据与 11 位虚拟对手，\n不计入真实赛事，也不影响排名。',36,320+oy,318,20,B.dim,FS.sub);
-card(20,402+oy,350,150);
+wrap('模拟训练数据与虚拟对手，不上传成绩，不代表真实赛事。',20,166+oy,LW-40,20,B.dim,FS.body);
+button('本地练习赛 · 虚拟对手',20,206+oy,LW-40,BTN.lg,()=>go('race'),'primary');
+card(20,284+oy,LW-40,96);
+wrap('练习赛使用当前训练数据与 11 位虚拟对手，\n不计入真实赛事，也不影响排名。',36,320+oy,LW-72,20,B.dim,FS.sub);
+card(20,402+oy,LW-40,150);
 text('练习赛规则',36,432+oy,FS.h3,B.light,true);
-rule(36,448+oy,354,448+oy,B.line);
+rule(36,448+oy,LW-36,448+oy,B.line);
 text('① 使用当前训练数据与虚拟对手',36,470+oy,FS.sub,B.dim);
 text('② 比赛结果不计入真实赛事排名',36,498+oy,FS.sub,B.dim);
 text('③ 可随时复看整场比赛',36,526+oy,FS.sub,B.dim);
 return;
 }
 header('赛事大厅','线上步数排行 · 非实时对战');
-rect(20,88,350,75,R.md,'#f2f0e2',B.line);
+rect(20,88,LW-40,75,R.md,'#f2f0e2',B.line);
 text(competition.authenticated?'已连接赛事会话':'未登录 / 未连接赛事服务',36,110,FS.h3,B.leaf,true);
 text(ctx.eventMessage||'仅统计服务端验证的微信运动步数',36,139,FS.cap,B.dim);
-button(ctx.province?'省份：'+ctx.province:'填写省份（首次登记后锁定）',20,175,350,BTN.md,()=>ctx.eventInput('province'));
-button(competition.authenticated?'同步今日微信运动':'授权并登录赛事',20,229,350,BTN.lg,()=>ctx.eventAction(async()=>{const data=await competition.login(ctx.province);ctx.eventMessage=`${data.date} 已同步 ${data.steps} 步。`;await ctx.loadEvents();}),'primary');
-button('本地练习赛 · 虚拟对手，不计入赛事',20,289,350,BTN.md,()=>go('race'),'blue');
-list.forEach(([key,label],i)=>button(label,20+i*89,343,83,BTN.sm,()=>{ctx.eventKind=key;ctx.ranking=null;ctx.scroll=0;},eventKind===key?'primary':'outline'));
+button(ctx.province?'省份：'+ctx.province:'填写省份（首次登记后锁定）',20,175,LW-40,BTN.md,()=>ctx.eventInput('province'));
+button(competition.authenticated?'同步今日微信运动':'授权并登录赛事',20,229,LW-40,BTN.lg,()=>ctx.eventAction(async()=>{const data=await competition.login(ctx.province);ctx.eventMessage=`${data.date} 已同步 ${data.steps} 步。`;await ctx.loadEvents();}),'primary');
+button('本地练习赛 · 虚拟对手，不计入赛事',20,289,LW-40,BTN.md,()=>go('race'),'blue');
+const tabW=(LW-40-3*6)/4;
+list.forEach(([key,label],i)=>button(label,20+i*(tabW+6),343,tabW,BTN.sm,()=>{ctx.eventKind=key;ctx.ranking=null;ctx.scroll=0;},eventKind===key?'primary':'outline'));
 if(ranking) {
 text('已结算排行榜',20,400,FS.h2,B.light,true);
-button('返回列表',250,382,120,BTN.sm,()=>{ctx.ranking=null;ctx.scroll=0;});
+button('返回列表',LW-140,382,120,BTN.sm,()=>{ctx.ranking=null;ctx.scroll=0;});
 text('仅展示服务器已结算阶段；未结算无排名。',20,430,FS.cap,B.dim);
 if(!ranking.results.length) text('暂无已结算成绩',20,463,FS.body,B.dim);
 ranking.results.forEach((r,i)=>{
 const y=451+i*42;
-rect(20,y,350,36,R.sm,'#f7f1e5');
+rect(20,y,LW-40,36,R.sm,'#f7f1e5');
 text(`第 ${Number(r.stage)+1} 阶段 · ${r.rank} 名`,36,y+18,FS.sub,B.pink,true);
 text(String(r.user_id).slice(0,12)+'…',157,y+18,FS.cap,B.dim);
-text(num(r.score)+' 步',354,y+18,FS.sub,B.light,true,'right');
+text(num(r.score)+' 步',LW-36,y+18,FS.sub,B.light,true,'right');
 });
 return;
 }
-button('刷新赛事',250,388,120,BTN.sm,()=>ctx.eventAction(()=>ctx.loadEvents()));
+button('刷新赛事',LW-140,388,120,BTN.sm,()=>ctx.eventAction(()=>ctx.loadEvents()));
 text(list.find(k=>k[0]===eventKind)[1]+' / 最近赛事',20,408,FS.h2,B.light,true);
 let y=440;
 if(eventKind==='friend') {
-button(ctx.inviteCode?'已输入邀请码':'输入好友邀请码',20,y,170,BTN.sm,()=>ctx.eventInput('invite'));
-button('接受邀请',200,y,170,BTN.sm,()=>ctx.eventAction(async()=>{await competition.accept(ctx.inviteCode);ctx.inviteCode='';ctx.eventMessage='接受邀请成功，已报名。';}));
+const bw=(LW-40-10)/2;
+button(ctx.inviteCode?'已输入邀请码':'输入好友邀请码',20,y,bw,BTN.sm,()=>ctx.eventInput('invite'));
+button('接受邀请',20+bw+10,y,bw,BTN.sm,()=>ctx.eventAction(async()=>{await competition.accept(ctx.inviteCode);ctx.inviteCode='';ctx.eventMessage='接受邀请成功，已报名。';}));
 y+=50;
 }
 const eventsList=events.filter(e=>e.kind===eventKind);
-if(!eventsList.length) {wrap(competition.authenticated?'暂无此类赛事，请稍后刷新。':'登录并同步后获取真实赛事；离线不会生成赛事。',20,y+15,350,18,B.dim,FS.sub);y+=50;}
+if(!eventsList.length) {wrap(competition.authenticated?'暂无此类赛事，请稍后刷新。':'登录并同步后获取真实赛事；离线不会生成赛事。',20,y+15,LW-40,18,B.dim,FS.sub);y+=50;}
 eventsList.forEach(e=>{
-rect(20,y,350,107,R.lg,B.panel,B.line);
+rect(20,y,LW-40,107,R.lg,B.panel,B.line);
 text(`${list.find(k=>k[0]===e.kind)[1]}${e.province?' · '+e.province:''}${e.day?' · '+e.day:''}`,36,y+20,FS.h3,B.light,true);
 text(`状态：${({open:'报名中',running:'进行中',finished:'已结束'})[e.status]||'未知'} · 已结算 ${e.stage} 阶段`,36,y+42,FS.cap,B.dim);
 button('排行榜',36,y+57,98,BTN.sm,()=>ctx.eventAction(async()=>{const data=await competition.ranking(e.id);if(!Array.isArray(data.results))throw Error('排行榜格式无效。');ctx.ranking=data;ctx.scroll=0;ctx.eventMessage='';}));
@@ -1297,7 +1250,7 @@ else {await competition.join(e.id);ctx.eventMessage='报名成功。';}
 }));
 y+=117;
 });
-wrap(ctx.eventMessage||'赛事由服务端创建和结算；省份自报，不验证地理位置。',20,y+12,350,18,B.dim,FS.cap);
+wrap(ctx.eventMessage||'赛事由服务端创建和结算；省份自报，不验证地理位置。',20,y+12,LW-40,18,B.dim,FS.cap);
 }
 module.exports = { kinds, eventInfo, snapshotFor, openEventPrep, startEventRace, lockEventEntry, startFriendRace, createFriendRoom, recordEventResult, recordFriendResult, eventPrimary, eventPage, eventPrep, reviewPage, lobby, loadWeekStore, saveWeekStore };
 },
@@ -1319,53 +1272,54 @@ const clamp = (n,a=0,b=1) => Math.max(a,Math.min(b,n));
 const ease = t => { const u=clamp(t);return u*u*(3-2*u); };
 const startCount = t => Math.ceil(-t/970);
 function standings(ctx, r, y) {
-const { state, text, rect, g, fontFamily } = ctx;
+const { state, text, rect, g, fontFamily, LW } = ctx;
 text('终点排名 / 分段耗时',20,y,FS.h3,B.light,true);
 r.ranks.forEach((runner,i)=>{
-const top=y+14+i*27;
-rect(20,top,350,24,10,runner.id==='you'?'#f9e8ef':'#f8f3e8');
-text(rankNum(i+1),36,top+12,FS.cap,runnerInk(runner),true);
+const top=y+14+i*32;
+rect(20,top,LW-40,28,10,runner.id==='you'?'#f9e8ef':'#f8f3e8');
+text(rankNum(i+1),36,top+14,FS.sub,runnerInk(runner),true);
 const name=runner.id==='you'?`${state.name} · ${runner.animal}`:runner.name;
-g.font='bold '+FS.sub+'px '+fontFamily;
+g.font='bold '+FS.body+'px '+fontFamily;
 let shortened=name;
 while(shortened && g.measureText(shortened+(shortened===name?'':'…')).width>84) shortened=Array.from(shortened).slice(0,-1).join('');
-text(shortened+(shortened===name?'':'…'),60,top+12,FS.sub,B.light,true);
-text(runner.splits.map(ticks).join(' / '),148,top+12,10,B.dim);
-text(ticks(runner.ms),354,top+12,FS.sub,runnerInk(runner),true,'right');
+text(shortened+(shortened===name?'':'…'),60,top+14,FS.body,B.light,true);
+text(runner.splits.map(ticks).join(' / '),148,top+14,FS.sub,B.dim);
+text(ticks(runner.ms),LW-36,top+14,FS.h3,runnerInk(runner),true,'right');
 });
 }
 function grassRace(ctx, raceTime) {
-const { result, plan, dialogue, cues, raceMode, isReplay, sound, audio, wx, H, rect, text, rule, draw, g, button, bar } = ctx;
-const raceH=Math.max(620,H), fit=H/raceH, left=(W-W*fit)/2;
+const { result, plan, dialogue, cues, raceMode, isReplay, sound, audio, wx, H, rect, text, rule, draw, g, button, bar, LW } = ctx;
+const raceH=Math.max(620,H), fit=Math.min(1,H/raceH), left=Math.max(0,(LW-LW*fit)/2);
 g.save();g.translate(left,0);g.scale(fit,fit);ctx.hitScale=fit;ctx.hitX=left;
 const elapsed=Math.max(0,raceTime), staging=raceTime<0;
 const order=C.liveStandings(result,elapsed), you=order.find(n=>n.runner.id==='you');
 const field=result.runners.length, many=field>6;
 const display=elapsed===0?order.slice().sort((a,b)=>a.number-b.number):order;
 const panelH=many?86:67, progressY=panelH-7, captionY=raceH-58;
-const shot=raceFrame(result,plan,order,raceTime,W,raceH,{top:panelH+52,bottom:captionY-5});
+const shot=raceFrame(result,plan,order,raceTime,LW,raceH,{top:panelH+52,bottom:captionY-5});
 audio.update(shot.camera.stage,Date.now(),shot.camera.target);
 if(raceTime<0) { const count=startCount(raceTime);if(count!==ctx.stagingCount) {ctx.stagingCount=count;sound.play('countdown');} }
 else if(!ctx.gunFired) {ctx.gunFired=true;sound.play('gun');sound.music('race');}
 if(!ctx.chargeStarted && raceTime>=0 && shot.camera.stage==='sprint') {ctx.chargeStarted=true;sound.play('crash');sound.music('raceCharge');}
-paintCourse({g,rect,text,rule,draw,ellipse,polygon,runnerInk},shot,{w:W,h:raceH},raceTime,field,result.snapshot.track);
-for(const bubble of layoutDialogue(dialogue,shot,raceTime,W,panelH+94,captionY-8)) {
+paintCourse({g,rect,text,rule,draw,ellipse,polygon,runnerInk},shot,{w:LW,h:raceH},raceTime,field,result.snapshot.track);
+for(const bubble of layoutDialogue(dialogue,shot,raceTime,LW,panelH+94,captionY-8)) {
 rect(bubble.x,bubble.y,bubble.w,bubble.h,8,'#ffffff','#292929');
 text(bubble.text,bubble.x+bubble.w/2,bubble.y+bubble.h/2,12,'#111111',true,'center');
 polygon(g,[[bubble.anchorX-4,bubble.y+bubble.h-1],[bubble.anchorX+4,bubble.y+bubble.h-1],[bubble.anchorX,bubble.anchorY]],'#ffffff');
 }
-rect(10,10,370,panelH,16,'#fffffff4');
+rect(10,10,LW-20,panelH,16,'#fffffff4');
 const event=isReplay?`${raceMode==='event'?'本周赛事':raceMode==='friend'?'好友房':'本地练习赛'} · 回放`:raceMode==='event'?'本周赛事 · 虚拟对手':raceMode==='friend'?'好友房 · 本地模拟':'本地练习赛 · 虚拟对手';
 text(event,19,20,11,B.light,true);
 const segment=staging?'即将发令 / 计时未开始':you.phase===3?'你已冲线':`第 ${you.phase+1} 段 / ${C.PHASES[you.phase]}`;
-text(segment,294,20,11,B.dim,true,'right');
-text(ticks(Math.min(elapsed,result.duration)),371,20,15,B.light,true,'right');
+text(segment,LW-96,20,11,B.dim,true,'right');
+text(ticks(Math.min(elapsed,result.duration)),LW-19,20,15,B.light,true,'right');
 const youRank=order.findIndex(q=>q.runner.id==='you')+1;
 if(ctx.lastYouRank && youRank<ctx.lastYouRank && elapsed>0) ctx.rankGlow=Date.now();
 ctx.lastYouRank=youRank;
 const glow=Date.now()-ctx.rankGlow<700;
+const plaqueStep=(LW-36-55)/5;
 display.forEach((q,i)=>{
-const x=18+(i%6)*60, y=29+Math.floor(i/6)*19, w=55, h=16;
+const x=18+(i%6)*plaqueStep, y=29+Math.floor(i/6)*19, w=55, h=16;
 if(q.runner.id==='you'){
 if(glow)rect(x-5,y-5,w+10,h+10,16,'#f2cd74cc');
 rect(x-2,y-2,w+4,h+4,14,'#e5abc4');
@@ -1373,51 +1327,53 @@ rect(x-2,y-2,w+4,h+4,14,'#e5abc4');
 rect(x,y,w,h,14,runnerInk(q.runner));
 text(`${q.number}  ${q.runner.animal}`,x+w/2,y+h/2,11,'#fff',true,'center');
 });
+const barX=90, barW=LW-180;
 text(elapsed===0?'出发编号':'实时名次',19,progressY,11,'#46624c',true);
-bar(90,progressY-3,200,6,you.progress,'#6e9c72');
-for(const u of [1/3,2/3]) ellipse(g,90+200*u,progressY,2,2,'#ffffffcc');
-ellipse(g,90+200*you.progress,progressY,4,4,'#466a55');
-text(Math.floor(you.progress*100)+'%',371,progressY,11,'#46624c',true,'right');
-const seekBase=ctx.hitX+90*ctx.hitScale, seekSpan=200*ctx.hitScale;
+bar(barX,progressY-3,barW,6,you.progress,'#6e9c72');
+for(const u of [1/3,2/3]) ellipse(g,barX+barW*u,progressY,2,2,'#ffffffcc');
+ellipse(g,barX+barW*you.progress,progressY,4,4,'#466a55');
+text(Math.floor(you.progress*100)+'%',LW-19,progressY,11,'#46624c',true,'right');
+const seekBase=ctx.hitX+barX*ctx.hitScale, seekSpan=barW*ctx.hitScale;
 ctx.seekZone={x:seekBase-10*ctx.hitScale,y:(progressY-14)*ctx.hitScale,w:seekSpan+20*ctx.hitScale,h:32*ctx.hitScale,at:vx=>clamp((vx-seekBase)/seekSpan)};
 const y=panelH+13;
-button('跳过 ›',300,y,80,37,()=>ctx.finishRace(),'outline',FS.h3);
-button(audio.isMuted()?'音效关':'音效开',300,y+45,80,37,()=>{audio.setMuted(!audio.isMuted());try {wx.setStorageSync('zodiac-audio-muted',audio.isMuted());} catch (_) {}},'outline',FS.h3);
+button('跳过 ›',LW-90,y,80,37,()=>ctx.finishRace(),'outline',FS.h3);
+button(audio.isMuted()?'音效关':'音效开',LW-90,y+45,80,37,()=>{audio.setMuted(!audio.isMuted());try {wx.setStorageSync('zodiac-audio-muted',audio.isMuted());} catch (_) {}},'outline',FS.h3);
 const count=startCount(raceTime), stage=shot.camera.stage;
 const cue=stage==='player'&&cues.find(e=>elapsed>=e.at&&elapsed<e.at+1150);
 const activeAttacks=result.attacks?result.attacks.filter(e=>elapsed>=e.at&&elapsed<e.at+2200):[];
 const attack=activeAttacks.length?activeAttacks[Math.floor((elapsed-activeAttacks[0].at)/500)%activeAttacks.length]:null;
 const ownJump=shot.runners.find(q=>q.runner.id==='you').jump;
+const boxW=LW-151;
 if(staging||raceTime<480) {
-rect(11,y,239,44,13,staging?'#29463a':'#f9ecd0');
+rect(11,y,boxW,44,13,staging?'#29463a':'#f9ecd0');
 text(staging?count:'开跑！',26,y+22,22,staging?'#fff6d5':'#654924',true);
-text(staging?'起跑线就位':'计时已开始',234,y+22,12,staging?'#ebf3d4':'#654924',true,'right');
+text(staging?'起跑线就位':'计时已开始',LW-156,y+22,12,staging?'#ebf3d4':'#654924',true,'right');
 } else if(shot.camera.locked) {
-rect(11,y,239,44,13,'#29463a');
+rect(11,y,boxW,44,13,'#29463a');
 text(`已冲线 ${shot.finishers} / ${field}`,24,y+22,13,'#fff5d1',true);
-if(you.phase===3)text(`你用时 ${ticks(you.runner.ms)}`,237,y+22,12,'#fff5d1',true,'right');
+if(you.phase===3)text(`你用时 ${ticks(you.runner.ms)}`,LW-153,y+22,12,'#fff5d1',true,'right');
 } else if(attack) {
 const attacker=result.runners.find(r=>r.id===attack.attacker), target=result.runners.find(r=>r.id===attack.target);
-rect(11,y,239,44,13,'#713e45');
+rect(11,y,boxW,44,13,'#713e45');
 text('气性攻击',24,y+13,10,'#ffe4b9',true);
 text(`${attacker.animal} → ${target.animal} · 延误 0.6 秒`,24,y+31,12,'#fff',true);
 } else if(ownJump) {
-rect(11,y,239,44,13,'#29463a');
+rect(11,y,boxW,44,13,'#29463a');
 text(ownJump.hazard.label,24,y+22,15,'#fff3c9',true);
-text(ownJump.state==='takeoff'?'起跳':ownJump.state==='clearance'?'跨越':'落地',235,y+22,12,'#fff3c9',true,'right');
+text(ownJump.state==='takeoff'?'起跳':ownJump.state==='clearance'?'跨越':'落地',LW-155,y+22,12,'#fff3c9',true,'right');
 } else if(cue) {
-rect(11,y,239,44,13,'#29463a');
+rect(11,y,boxW,44,13,'#29463a');
 text('超越特写',24,y+13,10,'#ffecb9',true);
 text(cue.count>1?`你的生肖超越 ${cue.count} 位选手`:`你的生肖超越了「${cue.animal}」`,24,y+31,12,'#fff',true);
 } else if(stage==='sprint') {
-rect(11,y,239,44,13,'#29463a');
+rect(11,y,boxW,44,13,'#29463a');
 text('进入冲刺',24,y+22,15,'#fff3c9',true);
-text(`剩余 ${Math.max(0,Math.ceil((1-you.progress)*100))}%`,235,y+22,12,'#fff3c9',true,'right');
+text(`剩余 ${Math.max(0,Math.ceil((1-you.progress)*100))}%`,LW-155,y+22,12,'#fff3c9',true,'right');
 }
-rect(10,captionY,370,48,14,'#233f35ee');
+rect(10,captionY,LW-20,48,14,'#233f35ee');
 const rank=order.findIndex(q=>q.runner.id==='you')+1;
 text(raceStages[stage],23,captionY+13,10,'#fff2bd',true);
-text(elapsed===0?'同线起跑':`你当前第 ${rank} 名`,371,captionY+13,12,'#e2eed3',true,'right');
+text(elapsed===0?'同线起跑':`你当前第 ${rank} 名`,LW-19,captionY+13,12,'#e2eed3',true,'right');
 const caption=stage==='grid'?'所有选手就位，倒数后统一发令。':stage==='launch'?'镜头随起跑队列前进，选手逐渐拉开。':stage==='leaders'?'镜头推近领跑群，完整名次见上方号码牌。':stage==='player'?'镜头锁定你的生肖，接近障碍会自动起跳。':stage==='fast'?`跟拍极速选手「${result.runners.find(r=>r.id===shot.camera.target).animal}」。`:stage==='wide'?'拉远镜头，观察赛场整体走势。':stage==='attack'?'跟拍实际触发攻击的选手。':stage==='sprint'?'最后一段直道，全力冲过终点！':shot.finishers===field?'全员完赛，即将结算。':'冲线后继续跑，等最后一位选手过线。';
 const attackCaption=attack&&shot.camera.locked?`气性攻击：${result.runners.find(r=>r.id===attack.attacker).animal} → ${result.runners.find(r=>r.id===attack.target).animal} · 延误 0.6 秒`:caption;
 text(attackCaption,23,captionY+33,12,'#fff',true);
@@ -1425,25 +1381,25 @@ ctx.hitScale=1;ctx.hitX=0;g.restore();
 }
 const pHex = n => Math.round(n*255).toString(16).padStart(2,'0');
 function podium(ctx, now) {
-const { result, awardsAt, draw, g, text, rect, button, raceMode } = ctx;
-const view=Math.max(650,ctx.H), fit=Math.max(0,ctx.H)/view, left=(W-W*fit)/2;
+const { result, awardsAt, draw, g, text, rect, button, raceMode, LW } = ctx;
+const view=Math.max(650,ctx.H), fit=Math.max(0,ctx.H)/view, left=Math.max(0,(LW-LW*fit)/2);
 g.save();g.translate(left,0);g.scale(fit,fit);ctx.hitScale=fit;ctx.hitX=left;
 const t=Math.max(0,now-awardsAt);
 const bg=g.createLinearGradient(0,0,0,view);
 bg.addColorStop(0,'#faf5eb');bg.addColorStop(.52,'#fffdfb');bg.addColorStop(1,'#f1e8e8');
-rect(0,0,W,view,0,bg);
-const center=Math.max(270,view*.63), top=Math.min(112,view*.14), total=result.runners.length;
+rect(0,0,LW,view,0,bg);
+const mid=LW/2, center=Math.max(270,view*.63), top=Math.min(112,view*.14), total=result.runners.length;
 const playerRank=result.ranks.findIndex(r=>r.id==='you')+1;
-const glow=g.createRadialGradient(195,center-105,10,195,center-105,193);
-glow.addColorStop(0,'#f5d89b9a');glow.addColorStop(1,'#f5d89b00');ellipse(g,195,center-105,193,181,glow);
-text('星 岭 草 地 · 终 点 礼',195,top-40,11,B.gold,true,'center');
-text('前三名颁奖',195,top,28,B.light,true,'center');
-text(`${total} 个生肖完赛  ·  你的名次 第 ${playerRank} 名`,195,top+36,13,B.dim,false,'center');
-const origin=Math.min(view*.70,center+36), positions=[{x:195,rank:1,label:'冠军',rise:110,color:'#f2d38b',ink:'#755021',medal:'#d19737'},{x:77,rank:2,label:'亚军',rise:78,color:'#dbe4ec',ink:'#456177',medal:'#8499ad'},{x:313,rank:3,label:'季军',rise:53,color:'#efcdbd',ink:'#844d3d',medal:'#b87357'}];
+const glow=g.createRadialGradient(mid,center-105,10,mid,center-105,193);
+glow.addColorStop(0,'#f5d89b9a');glow.addColorStop(1,'#f5d89b00');ellipse(g,mid,center-105,193,181,glow);
+text('星 岭 草 地 · 终 点 礼',mid,top-40,11,B.gold,true,'center');
+text('前三名颁奖',mid,top,28,B.light,true,'center');
+text(`${total} 个生肖完赛  ·  你的名次 第 ${playerRank} 名`,mid,top+36,13,B.dim,false,'center');
+const origin=Math.min(view*.70,center+36), positions=[{x:mid,rank:1,label:'冠军',rise:110,color:'#f2d38b',ink:'#755021',medal:'#d19737'},{x:mid-118,rank:2,label:'亚军',rise:78,color:'#dbe4ec',ink:'#456177',medal:'#8499ad'},{x:mid+118,rank:3,label:'季军',rise:53,color:'#efcdbd',ink:'#844d3d',medal:'#b87357'}];
 for(let i=0;i<31;i++) {
 const life=clamp((t+45*i)/2600), fade=(1-ease((t-880)/1800))*.79;
 if(fade<.01)break;
-const x=(i*67+20)%W+Math.sin(life*4+i)*9, y=top+38+life*(origin-top-50);
+const x=(i*67+20)%LW+Math.sin(life*4+i)*9, y=top+38+life*(origin-top-50);
 g.save();g.globalAlpha=fade;g.translate(x,y);g.rotate(life*4+i);
 rect(-2,-4,4,8,1,['#d5a451','#c688a2','#8fa789','#a596b1'][i%4]);g.restore();
 }
@@ -1466,45 +1422,46 @@ text(`${place}  ${ticks(r.ms)}`,p.x,stage+38,11,p.ink,true,'center');
 g.restore();
 }
 if(t>=900) {
-rect(105,top+56,180,28,8,'#ffffff','#000000');
-text('一起庆祝！',195,top+70,13,'#000000',true,'center');
+rect(mid-90,top+56,180,28,8,'#ffffff','#000000');
+text('一起庆祝！',mid,top+70,13,'#000000',true,'center');
 }
-button('查看完整排名',20,view-118,350,49,()=>{ctx.awardsAt=0;ctx.scroll=0;},'primary');
-button('重播本场',20,view-58,168,44,()=>ctx.startRace(result.snapshot,true,raceMode));
-button(raceMode==='event'?'本周复盘':'查看赛后战报',202,view-58,168,44,()=>raceMode==='event'?ctx.go('review'):ctx.go('report'));
+button('查看完整排名',20,view-118,LW-40,49,()=>{ctx.awardsAt=0;ctx.scroll=0;},'primary');
+const halfW=(LW-40-14)/2;
+button('重播本场',20,view-58,halfW,44,()=>ctx.startRace(result.snapshot,true,raceMode));
+button(raceMode==='event'?'本周复盘':'查看赛后战报',20+halfW+14,view-58,halfW,44,()=>raceMode==='event'?ctx.go('review'):ctx.go('report'));
 ctx.hitScale=1;ctx.hitX=0;g.restore();
 }
 function raceSetup(ctx) {
-const { state, header, rect, text, rule, button, choose, show, persist, wrap } = ctx;
+const { state, header, rect, text, rule, button, choose, show, persist, wrap, LW } = ctx;
 if (ctx.raceMode === 'event') { eventPrep(ctx); return; }
 const y = 95;
 header('星岭练习赛','离 线 赛 道   /   PRACTICE');
-rect(20,y,350,152,18,'#f6f0e3',B.line);
+rect(20,y,LW-40,152,18,'#f6f0e3',B.line);
 text('五景随机 / 本地固定种子',36,y+26,FS.h2,B.light,true);
 text(`${state.animal} · ${palette(state.animal,state.color).label}`,36,y+52,FS.sub,B.leaf);
-const points=[[36,y+111],[89,y+101],[140,y+106],[189,y+74],[229,y+84],[273,y+103],[349,y+93]];
-polygon(ctx.g,points.concat([[349,y+133],[36,y+133]]),'#e9dfc9');
+const points=[[36,y+111],[36+(LW-72)*.17,y+101],[36+(LW-72)*.33,y+106],[36+(LW-72)*.49,y+74],[36+(LW-72)*.62,y+84],[36+(LW-72)*.76,y+103],[LW-36,y+93]];
+polygon(ctx.g,points.concat([[LW-36,y+133],[36,y+133]]),'#e9dfc9');
 for(let j=1;j<points.length;j++) rule(...points[j-1],...points[j],'#a08a60',1.7);
-[36,140,249].forEach((x,i)=>text(C.PHASES[i],x+5,y+126,FS.cap,B.dim));
+[36,36+(LW-72)*.33,36+(LW-72)*.67].forEach((x,i)=>text(C.PHASES[i],x+5,y+126,FS.cap,B.dim));
 text('01 / 训练能力（比赛时锁定）',20,y+181,FS.body,B.light,true);
-button(`分配训练点 · 剩余 ${ctx.currentTraining().points}`,20,y+198,350,BTN.md,()=>show('training'));
+button(`分配训练点 · 剩余 ${ctx.currentTraining().points}`,20,y+198,LW-40,BTN.md,()=>show('training'));
 choose('02 / 出招时机（指定路段自动释放）',C.PHASES,20,y+265,state.timing,i=>{state.timing=i;persist();});
-rect(20,y+352,350,52,14,'#f0f2e3');
+rect(20,y+352,LW-40,52,14,'#f0f2e3');
 text('本地练习 · 虚拟对手 / 12 道',36,y+369,FS.body,B.leaf,true);
 text('约 60 秒 · 单栏 / 木障 / 连续双栏',36,y+387,FS.cap,B.dim);
-button('锁定快照 · 开始比赛',20,y+423,350,BTN.lg,()=>ctx.startRace(ctx.practiceSnapshot()),'primary');
-wrap('六项能力影响比赛：气性每 8 秒有机会攻击最近对手，双方进入保护冷却；同一快照结果相同。',20,y+492,350,18,B.dim,FS.sub);
+button('锁定快照 · 开始比赛',20,y+423,LW-40,BTN.lg,()=>ctx.startRace(ctx.practiceSnapshot()),'primary');
+wrap('六项能力影响比赛：气性每 8 秒有机会攻击最近对手，双方进入保护冷却；同一快照结果相同。',20,y+492,LW-40,18,B.dim,FS.sub);
 }
 function raceView(ctx, now) {
-const { result, started, raceSeek, awardsAt, raceMode, isReplay, header, card, text, button, go, draw } = ctx;
+const { result, started, raceSeek, awardsAt, raceMode, isReplay, header, card, text, button, go, draw, LW } = ctx;
 if(!result){raceSetup(ctx);return;}
 if(started){grassRace(ctx,raceSeek!==null?raceSeek:now-started-C.START_WINDOW);return;}
 if(awardsAt){podium(ctx,now);return;}
 const y=95, isEvent=raceMode==='event';
 header(isEvent?'本周赛事':raceMode==='friend'?'好友房':'星岭练习赛',isReplay?'回放结算 / 同一快照':isEvent?'赛事 / 完赛':raceMode==='friend'?'好友房 / 完赛':'练习赛 / 完赛');
-card(20,y,350,126,18,'#fdf4e6');
+card(20,y,LW-40,126,18,'#fdf4e6');
 const snap=result.snapshot;
-draw(304,y+58,100,snap.animal,undefined,snap.color);
+draw(LW-80,y+58,100,snap.animal,undefined,snap.color);
 text(`${snap.animal} · ${palette(snap.animal,snap.color).label}`,36,y+28,20,B.pink,true);
 text(`快照 · ${snap.attributes?(snap.version===2?'六项能力':'五项能力'):C.TRAIN[snap.train]} / ${C.PHASES[snap.timing]}出招`,36,y+61,FS.body,B.light,true);
 let fieldLine = `${result.runners.length} 个参赛生肖`;
@@ -1517,39 +1474,40 @@ fieldLine = saved && saved.groupRank ? `12 道 · 同组第 ${saved.groupRank} �
 }
 }
 text(fieldLine,36,y+88,FS.sub,B.dim);
-button('重播同一快照',20,y+137,169,BTN.md,()=>ctx.startRace(snap,true,raceMode),'primary');
-button(isEvent?'修改准备':'调整训练',201,y+137,169,BTN.md,()=>{ctx.result=null;ctx.scroll=0;});
-button('再看颁奖',20,y+191,169,BTN.md,()=>{ctx.awardsAt=Date.now();ctx.scroll=0;});
-button('查看赛后战报',201,y+191,169,BTN.md,()=>go('report'));
+const halfW=(LW-40-12)/2;
+button('重播同一快照',20,y+137,halfW,BTN.md,()=>ctx.startRace(snap,true,raceMode),'primary');
+button(isEvent?'修改准备':'调整训练',20+halfW+12,y+137,halfW,BTN.md,()=>{ctx.result=null;ctx.scroll=0;});
+button('再看颁奖',20,y+191,halfW,BTN.md,()=>{ctx.awardsAt=Date.now();ctx.scroll=0;});
+button('查看赛后战报',20+halfW+12,y+191,halfW,BTN.md,()=>go('report'));
 if(isEvent) {
-button('查看本周复盘',20,y+245,350,BTN.md,()=>go('review'),'primary');
-button('返回赛事大厅',20,y+299,350,BTN.md,()=>go('event'));
+button('查看本周复盘',20,y+245,LW-40,BTN.md,()=>go('review'),'primary');
+button('返回赛事大厅',20,y+299,LW-40,BTN.md,()=>go('event'));
 standings(ctx,result,y+360);
 } else standings(ctx,result,y+260);
 }
 function report(ctx) {
-const { state, header, rect, text, draw, button, go, card } = ctx;
+const { state, header, rect, text, draw, button, go, card, LW } = ctx;
 const s=state.replay[state.mode], y=95;
 header('本地比赛战报','星 岭 档 案   /   REPORT');
 if(!s) {
-rect(20,y,350,161,18,B.panel,B.line);diamond(ctx.g,195,y+35,12,B.pink);
-text('还没有已完成的回放',195,y+73,FS.h2,B.light,true,'center');
-text('真实模式保留最近一场本地练习赛。',195,y+106,FS.sub,B.dim,false,'center');
-button('前往练习赛',20,y+179,350,BTN.lg,()=>go('race'),'primary'); return;
+rect(20,y,LW-40,161,18,B.panel,B.line);diamond(ctx.g,LW/2,y+35,12,B.pink);
+text('还没有已完成的回放',LW/2,y+73,FS.h2,B.light,true,'center');
+text('真实模式保留最近一场本地练习赛。',LW/2,y+106,FS.sub,B.dim,false,'center');
+button('前往练习赛',20,y+179,LW-40,BTN.lg,()=>go('race'),'primary'); return;
 }
 const r=C.race(s);
-rect(20,y,350,146,18,'#fdf4e6',B.line);
-draw(322,y+42,62,s.animal,undefined,s.color);
+rect(20,y,LW-40,146,18,'#fdf4e6',B.line);
+draw(LW-68,y+42,62,s.animal,undefined,s.color);
 text(`${s.animal} · ${palette(s.animal,s.color).label}`,36,y+31,20,B.pink,true);
 if(s.attributes) C.ATTRIBUTES.forEach((label,i)=>{
-const cx=36+(i%3)*106, ry=y+84+Math.floor(i/3)*22;
+const cx=36+(i%3)*((LW-72)/3), ry=y+84+Math.floor(i/3)*22;
 const value=s.attributes[i];
 text(label,cx,ry,FS.cap,B.dim);
 text(value===undefined?'—':num(value),cx+34,ry,FS.body,B.light,true);
 });
 else text(`训练 ${C.TRAIN[s.train]}`,36,y+84,FS.sub,B.dim);
 text(`出招 ${C.PHASES[s.timing]} / ${r.runners.length} 个参赛生肖`,36,y+128,FS.sub,B.dim);
-button('复看整场比赛',20,y+157,350,BTN.lg,()=>ctx.startRace(s,true),'primary');
+button('复看整场比赛',20,y+157,LW-40,BTN.lg,()=>ctx.startRace(s,true),'primary');
 standings(ctx,r,y+234);
 }
 module.exports = { raceSetup, raceView, grassRace, podium, standings, report, runnerInk, clamp };
@@ -1564,21 +1522,21 @@ const skin = require('./ui-skin');
 const growth = require('./ui-growth');
 const onboarding = require('./ui-onboarding');
 function overlay(ctx) {
-const { H, g, modal, rect, card, clip, text, wrap, button, show, hit } = ctx;
+const { H, g, modal, rect, card, clip, text, wrap, button, show, hit, LW } = ctx;
 ctx.hits=[];
 if(modal==='sports') { exercise.sports(ctx); return; }
-if(modal!=='exercise') rect(0,0,W,H,0,'#3b31263d');
+if(modal!=='exercise') rect(0,0,LW,H,0,'#3b31263d');
 const h=modal==='exercise'?Math.max(H,660):ctx.modalHeight(), y=modal==='exercise'?0:Math.max(12,(H-h)/2);
 g.save();clip(0,H);g.translate(0,-ctx.modalScroll);
 ctx.hitOffset=ctx.modalScroll;ctx.hitLimit=H;
-if(modal==='exercise') rect(0,0,W,h,0,B.bg);
+if(modal==='exercise') rect(0,0,LW,h,0,B.bg);
 else if(modal==='checkin') {
-rect(18,y+2,354,h,R.xl,'#5b45280f');
-rect(18,y,354,h,R.xl,'#ffc93c');
-rect(21,y+3,348,h-6,R.xl-3,'#fffdf5','#ffe08a');
-} else card(18,y,354,h,R.xl);
+rect(18,y+2,LW-36,h,R.xl,'#5b45280f');
+rect(18,y,LW-36,h,R.xl,'#ffc93c');
+rect(21,y+3,LW-42,h-6,R.xl-3,'#fffdf5','#ffe08a');
+} else card(18,y,LW-36,h,R.xl);
 const closeModal=()=>{if(!ctx.doing){ctx.ad=null;if(ctx.keyboardOpen && typeof ctx.wx.hideKeyboard==='function') ctx.wx.hideKeyboard();ctx.clearBirth();show('');}};
-if(modal!=='confirm' && modal!=='snacks' && modal!=='snackHelp' && modal!=='checkin') button('关闭',297,y+12,57,BTN.md,closeModal,'subtle');
+if(modal!=='confirm' && modal!=='snacks' && modal!=='snackHelp' && modal!=='checkin') button('关闭',LW-93,y+12,57,BTN.md,closeModal,'subtle');
 if(modal==='exercise') exercise.exercise(ctx,y,h);
 else if(modal==='exerciseStop') exercise.exerciseStop(ctx,y);
 else if(modal==='adResult') growth.adResultPage(ctx,y);
@@ -1592,18 +1550,18 @@ else if(modal==='skins') skin.skins(ctx,y);
 else if(modal==='menu') {
 const { state, simulationHome, startDraft, telemetry } = ctx;
 text('营地菜单',36,y+32,FS.sheet,B.light,true);
-text('复制诊断',288,y+32,FS.cap,B.pink,true,'right');
-hit(232,y+18,60,28,()=>{
+text('复制诊断',LW-101,y+32,FS.cap,B.pink,true,'right');
+hit(LW-158,y+18,60,28,()=>{
 const log=telemetry.text()||'暂无错误记录。';
 if(typeof ctx.wx.setClipboardData==='function') ctx.wx.setClipboardData({data:log,success:()=>{ctx.status='诊断信息已复制，可直接粘贴反馈。';},fail:()=>{ctx.status='复制失败，请重试。';}});
 else ctx.status='当前环境无法复制诊断信息。';
 });
-wrap('十二生肖 · 十五日竞速',36,y+70,316,17,B.dim,FS.body);
+wrap('十二生肖 · 十五日竞速',36,y+70,LW-72,17,B.dim,FS.body);
 let gy=y+96;
 const group=(title,items)=>{
 text(title,36,gy,FS.cap,B.faint,true);
 gy+=18;
-items.forEach(([label,click,kind])=>{button(label,36,gy,318,BTN.md,click,kind||'subtle');gy+=BTN.md+10;});
+items.forEach(([label,click,kind])=>{button(label,36,gy,LW-72,BTN.md,click,kind||'subtle');gy+=BTN.md+10;});
 gy+=12;
 };
 group('外观',[
@@ -1622,46 +1580,47 @@ text('旧存档保留，不计入真实数据。',36,gy+14,FS.cap,B.dim);
 } else if(modal==='settings') {
 const { sound, saveAudio, slider } = ctx;
 text('音量设置',36,y+32,FS.sheet,B.light,true);
-wrap('游戏音乐与操作音效分别调节，左右滑动滑块，设置会自动保存。',36,y+72,318,20,B.dim,FS.body);
+wrap('游戏音乐与操作音效分别调节，左右滑动滑块，设置会自动保存。',36,y+72,LW-72,20,B.dim,FS.body);
 const value=v=>`${Math.round(v*100)}%`;
 text('游戏音乐',36,y+142,FS.h3,B.light,true);
-text(value(sound.musicVolume()),354,y+142,FS.h3,B.pink,true,'right');
-slider(36,y+166,318,sound.musicVolume(),v=>{sound.setMusicVolume(v);sound.play('tick');});
+text(value(sound.musicVolume()),LW-36,y+142,FS.h3,B.pink,true,'right');
+slider(36,y+166,LW-72,sound.musicVolume(),v=>{sound.setMusicVolume(v);sound.play('tick');});
 text('操作音效',36,y+222,FS.h3,B.light,true);
-text(value(sound.sfxVolume()),354,y+222,FS.h3,B.pink,true,'right');
-slider(36,y+246,318,sound.sfxVolume(),v=>{sound.setSfxVolume(v);sound.play('tick');});
-button('试音',36,y+296,153,BTN.md,()=>sound.play('confirm'));
-button('恢复默认',201,y+296,153,BTN.md,()=>{
+text(value(sound.sfxVolume()),LW-36,y+222,FS.h3,B.pink,true,'right');
+slider(36,y+246,LW-72,sound.sfxVolume(),v=>{sound.setSfxVolume(v);sound.play('tick');});
+const halfW=(LW-72-12)/2;
+button('试音',36,y+296,halfW,BTN.md,()=>sound.play('confirm'));
+button('恢复默认',36+halfW+12,y+296,halfW,BTN.md,()=>{
 sound.setMusicVolume(.4);sound.setSfxVolume(.7);saveAudio();sound.play('confirm');
 },'blue');
 } else if(modal==='simulation') {
 const { simulation, simulationHome, simulationStatus, doing, eventBusy } = ctx;
 const date=C.bjDay(Date.now()), day=C.seasonDay(date,simulation.start), valid=C.validDay(day);
 text('模拟赛季 · 独立任务',36,y+32,FS.sheet,B.light,true);
-wrap('仅供试玩，不读取、不修改微信运动；前台每秒模拟一步，退出或切后台自动暂停。',36,y+75,316,20,B.dim,FS.body);
+wrap('仅供试玩，不读取、不修改微信运动；前台每秒模拟一步，退出或切后台自动暂停。',36,y+75,LW-72,20,B.dim,FS.body);
 text(!simulation.start?'尚未开始模拟赛季':day<0?'模拟赛季尚未开始':valid?`进行中 · 第 ${day+1} / 15 日`:'模拟赛季已结束',36,y+145,FS.h3,B.light,true);
 text(simulation.start?`${simulation.start} 至 ${C.dayPlus(simulation.start,14)}（北京时间）`:'点击开始，以今日北京时间为第一日。',36,y+175,FS.sub,B.dim);
 text(valid?`今日 ${date} · ${num(simulation.days[date]||0)} / ${num(C.dailyGoal(day))} 步`:`今日 ${date}`,36,y+205,FS.sub,B.light,true);
 text(`模拟训练点 ${simulation.training.points} · 与真实奖励独立`,36,y+235,FS.sub,B.leaf,true);
-button(simulation.start?'重新开始赛季':'开始模拟赛季',36,y+260,318,BTN.md,()=>{if(simulation.start) show('simulationConfirm');else {S.startSeason(simulation,Date.now());ctx.saveSimulation();}},'primary');
-button(simulation.running?'暂停计步':'开始计步',36,y+312,318,BTN.md,valid?()=>{S.setRunning(simulation,!simulation.running,Date.now());ctx.saveSimulation();}:null,valid?'blue':'disabled');
-button(simulationHome?'切回正式模式':'启用开发模拟模式',36,y+362,318,BTN.md,simulationHome?()=>{ctx.pauseSimulation();ctx.simulationState=ctx.state;ctx.simulationHome=false;ctx.state=ctx.formalState;show('');ctx.go(ctx.state.adopted?'home':'welcome');}:simulation.start&&!doing&&!eventBusy&&!ctx.choosingPhoto?()=>{ctx.formalState=ctx.state;ctx.simulationHome=true;ctx.state=ctx.simulationState;if(!ctx.state.adopted){ctx.state.adopted=true;ctx.persist();}show('');ctx.go('home');}:null,simulationHome?'blue':simulation.start?'primary':'disabled');
+button(simulation.start?'重新开始赛季':'开始模拟赛季',36,y+260,LW-72,BTN.md,()=>{if(simulation.start) show('simulationConfirm');else {S.startSeason(simulation,Date.now());ctx.saveSimulation();}},'primary');
+button(simulation.running?'暂停计步':'开始计步',36,y+312,LW-72,BTN.md,valid?()=>{S.setRunning(simulation,!simulation.running,Date.now());ctx.saveSimulation();}:null,valid?'blue':'disabled');
+button(simulationHome?'切回正式模式':'启用开发模拟模式',36,y+362,LW-72,BTN.md,simulationHome?()=>{ctx.pauseSimulation();ctx.simulationState=ctx.state;ctx.simulationHome=false;ctx.state=ctx.formalState;show('');ctx.go(ctx.state.adopted?'home':'welcome');}:simulation.start&&!doing&&!eventBusy&&!ctx.choosingPhoto?()=>{ctx.formalState=ctx.state;ctx.simulationHome=true;ctx.state=ctx.simulationState;if(!ctx.state.adopted){ctx.state.adopted=true;ctx.persist();}show('');ctx.go('home');}:null,simulationHome?'blue':simulation.start?'primary':'disabled');
 text(simulationStatus||'模拟模式完全独立；运动计划打卡也计入模拟，重启后恢复正式模式。',36,y+420,FS.cap,simulationStatus?B.pink:B.dim);
 } else if(modal==='simulationConfirm') {
 const { simulation } = ctx;
-text('确认重新开始模拟赛季？',195,y+47,FS.sheet,B.light,true,'center');
-wrap('当前模拟赛季的步数和训练点将被覆盖，真实微信赛季不受影响。',36,y+85,316,20,B.dim,FS.body);
-button('确认重开',36,y+158,318,BTN.md,()=>{S.startSeason(simulation,Date.now());ctx.simulationState.real.bonus={};ctx.simulationState.real.adCounts={};ctx.simulationState.real.exercise={days:{},counts:{},plan:null};ctx.saveSimulation();show('simulation');},'primary');
-button('取消',36,y+216,318,BTN.md,()=>show('simulation'));
+text('确认重新开始模拟赛季？',LW/2,y+47,FS.sheet,B.light,true,'center');
+wrap('当前模拟赛季的步数和训练点将被覆盖，真实微信赛季不受影响。',36,y+85,LW-72,20,B.dim,FS.body);
+button('确认重开',36,y+158,LW-72,BTN.md,()=>{S.startSeason(simulation,Date.now());ctx.simulationState.real.bonus={};ctx.simulationState.real.adCounts={};ctx.simulationState.real.exercise={days:{},counts:{},plan:null};ctx.saveSimulation();show('simulation');},'primary');
+button('取消',36,y+216,LW-72,BTN.md,()=>show('simulation'));
 } else if(modal==='rename') {
 const { editName } = ctx;
 text('修改名字',36,y+32,FS.sheet,B.light,true);
 text('点击输入名字，最多 12 个字符。',36,y+76,FS.body,B.dim);
-rect(36,y+97,318,48,R.md,'#f5ecdc',B.line);
+rect(36,y+97,LW-72,48,R.md,'#f5ecdc',B.line);
 text(ctx.nameDraft||'点击输入名字',50,y+121,FS.h2,ctx.nameDraft?B.light:B.faint);
-hit(36,y+97,318,48,editName);
+hit(36,y+97,LW-72,48,editName);
 text(ctx.nameError,36,y+168,FS.sub,B.pink);
-button('保存名字',36,y+195,318,BTN.lg,()=>{
+button('保存名字',36,y+195,LW-72,BTN.lg,()=>{
 const name=C.playerName(ctx.nameDraft);
 if(!name) { ctx.nameError='请输入 1–12 个字符，不能包含控制字符。';return; }
 if(ctx.keyboardOpen && typeof ctx.wx.hideKeyboard==='function') ctx.wx.hideKeyboard();
@@ -1674,35 +1633,35 @@ text(`第 ${ctx.lineageIndex+1} 代 · ${animal}`,36,y+36,FS.sheet,B.light,true)
 text('领养记录 · 生肖',36,y+75,FS.body,B.dim);
 text('生肖固定技能',36,y+116,FS.h2,B.light,true);
 C.fixedSkills(animal).forEach((skill,i)=>text(`${skill.name} · ${C.PHASES[i]}减少 0.12 秒`,36,y+149+i*30,FS.body,B.dim));
-wrap('历史记录只保存生肖；当时的配色、品质和其他详情未记录，无法还原。',36,y+255,316,19,B.dim,FS.sub);
+wrap('历史记录只保存生肖；当时的配色、品质和其他详情未记录，无法还原。',36,y+255,LW-72,19,B.dim,FS.sub);
 } else if(modal==='animals') {
 const { startDraft } = ctx;
 text('选择你的生肖',36,y+32,FS.sheet,B.light,true);
 text('外观自由选择，不影响基础战力。',36,y+62,FS.sub,B.dim);
 ctx.animalTiles(36,y+80);
-button('按出生年月选本命',36,y+328,318,BTN.md,()=>startDraft('birth'),'primary');
+button('按出生年月选本命',36,y+328,LW-72,BTN.md,()=>startDraft('birth'),'primary');
 text('只保存选中的生肖与配色，不保存出生信息。',36,y+388,FS.cap,B.dim);
 } else if(modal==='birth') onboarding.birthView(ctx,y,h);
 else if(modal==='confirm') {
 const { draft } = ctx;
-text(ctx.state.adopted?'确认更换外观？':'确认领养这位伙伴？',195,y+47,R.xl-2,B.light,true,'center');
-text(`${draft.animal} · ${palette(draft.animal,draft.color).label}`,195,y+91,FS.h2,B.pink,true,'center');
-text('之后仍可在血缘或菜单中更换。',195,y+123,FS.body,B.dim,false,'center');
-button(ctx.state.adopted?'确认使用':'确认领养',36,y+156,318,BTN.lg,ctx.adopt,'primary');
-button('返回调整',36,y+220,318,BTN.md,()=>show(''));
+text(ctx.state.adopted?'确认更换外观？':'确认领养这位伙伴？',LW/2,y+47,R.xl-2,B.light,true,'center');
+text(`${draft.animal} · ${palette(draft.animal,draft.color).label}`,LW/2,y+91,FS.h2,B.pink,true,'center');
+text('之后仍可在血缘或菜单中更换。',LW/2,y+123,FS.body,B.dim,false,'center');
+button(ctx.state.adopted?'确认使用':'确认领养',36,y+156,LW-72,BTN.lg,ctx.adopt,'primary');
+button('返回调整',36,y+220,LW-72,BTN.md,()=>show(''));
 } else {
 const { stepEndpoint, doing, sync } = ctx;
 text('微信运动连接',36,y+32,FS.sheet,B.light,true);
-wrap(stepEndpoint?'授权后只读取今日北京日累计步数，由受信 HTTPS 服务解包；失败不会覆盖记录。':'这个副本尚未配置 AppID 对应的 HTTPS 运动服务；当前不会读取或宣称获得真实步数。',36,y+75,316,20,B.dim,FS.body);
+wrap(stepEndpoint?'授权后只读取今日北京日累计步数，由受信 HTTPS 服务解包；失败不会覆盖记录。':'这个副本尚未配置 AppID 对应的 HTTPS 运动服务；当前不会读取或宣称获得真实步数。',36,y+75,LW-72,20,B.dim,FS.body);
 if(stepEndpoint) {
-button(doing?'正在同步…':'授权并同步',36,y+145,318,BTN.md,doing?null:sync,'primary');
-button('授权设置',36,y+197,318,BTN.md,doing?null:()=>{
+button(doing?'正在同步…':'授权并同步',36,y+145,LW-72,BTN.md,doing?null:sync,'primary');
+button('授权设置',36,y+197,LW-72,BTN.md,doing?null:()=>{
 if(typeof ctx.wx.openSetting==='function') ctx.wx.openSetting({fail:()=>{ctx.status='无法打开授权设置，请从微信客户端设置中调整。';}});
 else ctx.status='当前环境不能打开授权设置。';
 });
 } else text('详见 README 的真机配置章节。',36,y+164,FS.sub,B.pink);
-wrap(ctx.status||'未同步时不会显示真实步数；已有本地记录保留。',36,y+252,316,17,B.dim,FS.sub);
-button('模拟步数 · 独立任务',36,y+320,318,BTN.md,()=>show('simulation'),'subtle');
+wrap(ctx.status||'未同步时不会显示真实步数；已有本地记录保留。',36,y+252,LW-72,17,B.dim,FS.sub);
+button('模拟步数 · 独立任务',36,y+320,LW-72,BTN.md,()=>show('simulation'),'subtle');
 }
 g.restore();
 }
@@ -1712,74 +1671,77 @@ module.exports = { overlay };
 const C = require('./core');
 const { B, R, FS, BTN } = require('./ui-kit');
 function skins(ctx, y) {
-const { state, text, rect, draw, hit, show, adButton, wrap, skinMessage } = ctx;
+const { state, text, rect, draw, hit, show, adButton, wrap, skinMessage, LW } = ctx;
 const animal=state.animal, list=C.skinsOf(animal), owned=new Set(state.skins||[]), wornId=(state.worn||{})[animal];
 text('生肖皮肤',36,y+32,FS.sheet,B.light,true);
 text(`${animal} · 已获得 ${list.filter(skin=>owned.has(skin.id)).length} / ${list.length}`,36,y+66,FS.sub,B.dim);
+const gap=7, cols=Math.min(6,Math.max(4,Math.round((LW-72+gap)/(74+gap)))), tw=(LW-72-(cols-1)*gap)/cols;
 list.forEach((skin,i)=>{
-const x=36+i%4*81, yy=y+84+Math.floor(i/4)*96;
+const x=36+i%cols*(tw+gap), yy=y+84+Math.floor(i/cols)*96;
 const has=owned.has(skin.id), on=wornId===skin.id;
-rect(x,yy,74,88,R.md,on?B.blush:B.panel,on?B.pink:B.line);
-draw(x+37,yy+40,46,animal,Date.now(),'original');
-text(skin.name.slice(animal.length+1),x+37,yy+64,FS.cap,B.light,true,'center');
-text(on?'使用中':has?'已获得':'未获得',x+37,yy+79,10,on?B.pink:has?B.leaf:B.faint,false,'center');
-hit(x,yy,74,88,()=>{ctx.skinMessage='';ctx.skinDetailId=skin.id;show('skinDetail');});
+rect(x,yy,tw,88,R.md,on?B.blush:B.panel,on?B.pink:B.line);
+draw(x+tw/2,yy+40,46,animal,Date.now(),'original');
+text(skin.name.slice(animal.length+1),x+tw/2,yy+64,FS.cap,B.light,true,'center');
+text(on?'使用中':has?'已获得':'未获得',x+tw/2,yy+79,10,on?B.pink:has?B.leaf:B.faint,false,'center');
+hit(x,yy,tw,88,()=>{ctx.skinMessage='';ctx.skinDetailId=skin.id;show('skinDetail');});
 });
-adButton(20,y+384,350,BTN.lg);
-wrap(skinMessage||`看广告有 ${Math.round(C.SKIN_AD_CHANCE*100)}% 概率获得${animal}的稀有皮肤；每款加成不同，签到第 7 天必得一款。`,36,y+446,316,18,B.pink,FS.cap);
+adButton(20,y+384,LW-40,BTN.lg);
+wrap(skinMessage||`看广告有 ${Math.round(C.SKIN_AD_CHANCE*100)}% 概率获得${animal}的稀有皮肤；每款加成不同，签到第 7 天必得一款。`,36,y+446,LW-72,18,B.pink,FS.cap);
 }
 function skinDetail(ctx, y) {
-const { state, text, draw, pill, wrap, rect, hit, button, show, persist, skinText, skinDetailId } = ctx;
+const { state, text, draw, pill, wrap, rect, hit, button, show, persist, skinText, skinDetailId, LW } = ctx;
 const skin=C.SKIN_BY_ID.get(skinDetailId)||C.skinsOf(state.animal)[0];
 const animal=skin.animal, has=(state.skins||[]).includes(skin.id), on=(state.worn||{})[animal]===skin.id;
 text(skin.name,36,y+32,FS.sheet,B.light,true);
 draw(74,y+108,74,animal,Date.now(),'original');
 pill('稀有',122,y+72,58,'#dceefa','#37658a');
 text(on?'使用中':has?'已获得':'未获得',122,y+112,FS.body,on?B.pink:has?B.leaf:B.faint,true);
-wrap('独立设计外观（预览以原皮肤待机形象代替）。穿戴后加成直接计入六项属性，并影响练习赛配对。',36,y+164,316,18,B.dim,FS.cap);
+wrap('独立设计外观（预览以原皮肤待机形象代替）。穿戴后加成直接计入六项属性，并影响练习赛配对。',36,y+164,LW-72,18,B.dim,FS.cap);
 text('属性加成',36,y+214,FS.h3,B.light,true);
+const barW=LW-184;
 C.ATTRIBUTES.forEach((label,i)=>{
 const ry=y+246+i*33, value=skin.bonus[i];
 text(label,36,ry,FS.body,B.light,true);
-rect(108,ry-6,206,12,6,'#f4eee2');
-if(value>0) rect(108,ry-6,Math.max(3,206*Math.min(1,value/C.ATTRIBUTE_CAPS[i])),12,6,['#edb9c5','#aad9cb','#ecc999','#bcb6df','#a9cfe0','#e0be65'][i]);
-text(value?`+${value}`:'—',354,ry,FS.body,value?B.pink:B.faint,true,'right');
+rect(108,ry-6,barW,12,6,'#f4eee2');
+if(value>0) rect(108,ry-6,Math.max(3,barW*Math.min(1,value/C.ATTRIBUTE_CAPS[i])),12,6,['#edb9c5','#aad9cb','#ecc999','#bcb6df','#a9cfe0','#e0be65'][i]);
+text(value?`+${value}`:'—',LW-36,ry,FS.body,value?B.pink:B.faint,true,'right');
 });
-if(has) button(on?'使用中':'穿上这套皮肤',36,y+452,318,BTN.lg,on?null:()=>{
+if(has) button(on?'使用中':'穿上这套皮肤',36,y+452,LW-72,BTN.lg,on?null:()=>{
 ctx.state=C.wearSkin(state,skin.id);persist();ctx.skinMessage=`已换上 ${skin.name} · ${skinText(skin)}`;show('skins');
 },on?'disabled':'primary');
 else {
-wrap('获取途径：看广告有 20% 概率获得，或签到第 7 天必得一款未拥有的皮肤。',36,y+436,316,18,B.pink,FS.cap);
-button('返回皮肤列表',36,y+480,318,BTN.sm,()=>show('skins'),'subtle');
+wrap('获取途径：看广告有 20% 概率获得，或签到第 7 天必得一款未拥有的皮肤。',36,y+436,LW-72,18,B.pink,FS.cap);
+button('返回皮肤列表',36,y+480,LW-72,BTN.sm,()=>show('skins'),'subtle');
 }
 }
 function checkin(ctx, y, h, closeModal) {
-const { state, g, text, rect, hit, wrap, persist, sound, skinText, checkinMessage } = ctx;
+const { state, g, text, rect, hit, wrap, persist, sound, skinText, checkinMessage, LW } = ctx;
 const today=C.bjDay(Date.now()), can=state.checkin.last!==today, day=state.checkin.index+1;
 const K={ink:'#4a3410',band:'#ffc93c',deep:'#f0a91b',hot:'#ff9f1c',orange:'#ff8a00',cream:'#fff6d6',edge:'#ffe08a',red:'#ff5a3c',note:'#a08a60',faint:'#c2b49a'};
-rect(30,y+14,330,78,R.lg,K.band);
+rect(30,y+14,LW-60,78,R.lg,K.band);
 text('每日签到',48,y+46,FS.sheet,'#fff',true);
 text(`第 ${day} / 7 天 · `,48,y+70,FS.sub,'#fff3c8');
 g.font=FS.sub+'px '+ctx.fontFamily;
 text(can?'今日可签到':'今日已签到',48+g.measureText(`第 ${day} / 7 天 · `).width,y+70,FS.sub,'#fff',true);
-text(`连续 ${state.checkin.index} 天`,294,y+70,FS.sub,'#fff3c8',true,'right');
-rect(298,y+21,44,36,18,'#fffdf5');text('关闭',320,y+39,FS.cap,'#8a6a12',true,'center');
-hit(298,y+21,44,36,closeModal);
+text(`连续 ${state.checkin.index} 天`,LW-96,y+70,FS.sub,'#fff3c8',true,'right');
+rect(LW-92,y+21,44,36,18,'#fffdf5');text('关闭',LW-70,y+39,FS.cap,'#8a6a12',true,'center');
+hit(LW-92,y+21,44,36,closeModal);
+const gap=7, tw=(LW-72-3*gap)/4;
 for(let i=0;i<C.CHECKIN_DAYS;i++){
-const x=36+i%4*81, yy=y+104+Math.floor(i/4)*100;
+const x=36+i%4*(tw+gap), yy=y+104+Math.floor(i/4)*100, cx=x+tw/2;
 const done=i<state.checkin.index, now=can&&i===state.checkin.index;
-rect(x,yy,74,92,R.md,now?'#fff':K.cream,now?K.hot:K.edge);
-if(now) rect(x+3,yy+3,68,86,R.md-2,'#fff',K.edge);
+rect(x,yy,tw,92,R.md,now?'#fff':K.cream,now?K.hot:K.edge);
+if(now) rect(x+3,yy+3,tw-6,86,R.md-2,'#fff',K.edge);
 if(i===6) {
-rect(x+13,yy+7,48,18,9,K.red);text('全勤奖',x+37,yy+16,FS.cap,'#fff',true,'center');
-text('🎁',x+37,yy+48,20,K.ink,false,'center');
-text('稀有皮肤',x+37,yy+70,FS.cap,now?K.orange:done?K.note:K.faint,true,'center');
+rect(cx-24,yy+7,48,18,9,K.red);text('全勤奖',cx,yy+16,FS.cap,'#fff',true,'center');
+text('🎁',cx,yy+48,20,K.ink,false,'center');
+text('稀有皮肤',cx,yy+70,FS.cap,now?K.orange:done?K.note:K.faint,true,'center');
 } else {
-text(`第${i+1}天`,x+37,yy+16,FS.sub,now?K.orange:done?K.note:K.ink,true,'center');
-text(['🥕','🍎','🍌','🎃','🍐','🍊'][i],x+37,yy+48,20,K.ink,false,'center');
-text(`点心 ×${[1,2,2,3,3,5][i]}`,x+37,yy+70,FS.cap,now?K.ink:done?K.note:K.faint,true,'center');
+text(`第${i+1}天`,cx,yy+16,FS.sub,now?K.orange:done?K.note:K.ink,true,'center');
+text(['🥕','🍎','🍌','🎃','🍐','🍊'][i],cx,yy+48,20,K.ink,false,'center');
+text(`点心 ×${[1,2,2,3,3,5][i]}`,cx,yy+70,FS.cap,now?K.ink:done?K.note:K.faint,true,'center');
 }
-text(done?'✓ 已领取':now?'今日可领':'',x+37,yy+85,FS.cap,now?K.orange:K.note,true,'center');
+text(done?'✓ 已领取':now?'今日可领':'',cx,yy+85,FS.cap,now?K.orange:K.note,true,'center');
 }
 const claim=()=>{
 const result=C.claimCheckin(state,today);
@@ -1787,10 +1749,10 @@ if(!result.claimed) {ctx.checkinMessage='今天已签到，明天再来。';retu
 ctx.state=result.state;persist();sound.play('coin');
 ctx.checkinMessage=result.skin?`第 7 天大奖：${C.SKIN_BY_ID.get(result.skin).name}（${skinText(C.SKIN_BY_ID.get(result.skin))}）`:result.full?`皮肤已集齐，改发 ${result.snack} ×5`:`第 ${result.day} 天签到成功：${result.snack} ×1`;
 };
-rect(36,y+316,318,BTN.lg,16,can?K.band:'#f4ecdb',can?K.deep:'#e7dcc6');
-text(can?'签到领取奖励':'今日已签到',195,y+316+BTN.lg/2,18,can?K.ink:'#b4a68c',true,'center');
-if(can) hit(36,y+316,318,BTN.lg,claim);
-wrap(checkinMessage||'每 7 天一轮，每日一次；第 7 天必得当前生肖一款未拥有的稀有皮肤。',36,y+380,316,18,checkinMessage?'#e0662a':K.note,FS.cap);
+rect(36,y+316,LW-72,BTN.lg,16,can?K.band:'#f4ecdb',can?K.deep:'#e7dcc6');
+text(can?'签到领取奖励':'今日已签到',LW/2,y+316+BTN.lg/2,18,can?K.ink:'#b4a68c',true,'center');
+if(can) hit(36,y+316,LW-72,BTN.lg,claim);
+wrap(checkinMessage||'每 7 天一轮，每日一次；第 7 天必得当前生肖一款未拥有的稀有皮肤。',36,y+380,LW-72,18,checkinMessage?'#e0662a':K.note,FS.cap);
 }
 module.exports = { skins, skinDetail, checkin };
 },
@@ -1800,14 +1762,14 @@ const { W, B, R, FS, BTN, fmtClock, num } = require('./ui-kit');
 const { ellipse } = require('./art');
 const { drawSportIcon } = require('./sports-art');
 function sports(ctx) {
-const { H, g, text, rect, wrap, button, clip, show, hits, modalScroll, exerciseDraft, exerciseSport } = ctx;
-const top=104, end=Math.max(top,H-80), cardW=164, cardH=192, gap=14, x0=24, colStep=cardW+gap, rowStep=cardH+gap;
+const { H, g, text, rect, wrap, button, clip, show, hits, modalScroll, exerciseDraft, exerciseSport, LW } = ctx;
+const top=104, end=Math.max(top,H-80), cardH=192, gap=14, x0=24, cardW=(LW-48-gap)/2, colStep=cardW+gap, rowStep=cardH+gap;
 const tips=['团队对抗，练习协调与投篮','挥拍击球，锻炼反应与步伐','传球跑动，培养配合与耐力','小球对打，练手眼协调','水中运动，活动全身肌群','循序渐进，锻炼心肺耐力','保持舒适步速，适合日常活动','骑行锻炼腿部，注意交通安全','节奏跳跃，锻炼协调与耐力','配合呼吸，练习柔韧与平衡','跟随节奏，活动全身','量力负重，注意动作规范','选择适合路线，注意防滑','挥拍跑动，锻炼协调与反应','传垫配合，锻炼反应与弹跳','跟随音乐，练习节奏与协调','佩戴护具，注意平衡与安全','根据体力选择路线并备水'];
-rect(0,0,W,H,0,B.bg);
-g.save();g.globalAlpha=.5;ellipse(g,348,4,72,72,B.blush);g.restore();
+rect(0,0,LW,H,0,B.bg);
+g.save();g.globalAlpha=.5;ellipse(g,LW-42,4,72,72,B.blush);g.restore();
 text('选择运动项目',24,58,27,B.light,true);
 text('选好项目后设置时长，打卡可领点心与属性',24,86,FS.sub,B.dim);
-button('返回',288,22,78,BTN.md,()=>show('exercise'),'subtle');
+button('返回',LW-102,22,78,BTN.md,()=>show('exercise'),'subtle');
 g.save();clip(top,end-top);g.translate(0,-modalScroll);
 ctx.hitOffset=modalScroll;ctx.hitLimit=end;
 C.SPORTS.forEach((sport,i)=>{
@@ -1824,23 +1786,23 @@ const first=Math.max(top,yy-modalScroll), last=Math.min(end,yy+cardH-modalScroll
 if(first<last) hits.push({x,y:first,w:cardW,h:last-first,click:()=>{ctx.exerciseDraft=sport;}});
 });
 g.restore();ctx.hitOffset=0;ctx.hitLimit=H;
-rect(0,end,W,H-end,0,B.bg);
-button('选定',24,end+14,342,BTN.lg,exerciseDraft?()=>{ctx.exerciseSport=exerciseDraft;ctx.exerciseMessage='';show('exercise');}:null,exerciseDraft?'primary':'disabled');
+rect(0,end,LW,H-end,0,B.bg);
+button('选定',24,end+14,LW-48,BTN.lg,exerciseDraft?()=>{ctx.exerciseSport=exerciseDraft;ctx.exerciseMessage='';show('exercise');}:null,exerciseDraft?'primary':'disabled');
 }
 function exercise(ctx, y, h) {
-const { state, simulationHome, active, g, text, wrap, button, rect, hit, show, persist, exerciseSport, exerciseMinutes, exerciseMessage, choosingPhoto, editMinutes, photoExercise, wisdomFrom } = ctx;
+const { state, simulationHome, active, g, text, wrap, button, rect, hit, show, persist, exerciseSport, exerciseMinutes, exerciseMessage, choosingPhoto, editMinutes, photoExercise, wisdomFrom, LW } = ctx;
 const progress=state[state.mode], exercise=progress.exercise, plan=exercise.plan;
 const current=active(), day=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
 const done=day?(exercise.counts||{})[day]||0:0, left=Math.max(0,C.EXERCISE_LIMIT-done);
 text('运动定制计划',36,y+32,FS.sheet,B.light,true);
-wrap(simulationHome?'开发模拟：照片仅用于本次打卡，不上传、不保存。':'自报运动未核验；照片仅用于本次打卡，不上传、不保存。补充步数不写入微信运动。',36,y+68,316,19,B.dim,FS.sub);
+wrap(simulationHome?'开发模拟：照片仅用于本次打卡，不上传、不保存。':'自报运动未核验；照片仅用于本次打卡，不上传、不保存。补充步数不写入微信运动。',36,y+68,LW-72,19,B.dim,FS.sub);
 text(plan?`已锁定：${plan.sport} · ${plan.minutes} 分钟`:'运动项目',36,y+132,FS.body,B.light,true);
-text(`今日 ${done}/${C.EXERCISE_LIMIT} 次`,354,y+132,FS.sub,left>0?B.pink:B.dim,true,'right');
-button(plan?plan.sport:exerciseSport||'选择运动项目',36,y+152,318,BTN.md,!plan?()=>{ctx.exerciseDraft=exerciseSport;show('sports');}:null,plan?'disabled':'outline');
+text(`今日 ${done}/${C.EXERCISE_LIMIT} 次`,LW-36,y+132,FS.sub,left>0?B.pink:B.dim,true,'right');
+button(plan?plan.sport:exerciseSport||'选择运动项目',36,y+152,LW-72,BTN.md,!plan?()=>{ctx.exerciseDraft=exerciseSport;show('sports');}:null,plan?'disabled':'outline');
 text('运动时长（1–1440 分钟）',36,y+224,FS.body,B.light,true);
-button(plan?`${plan.minutes} 分钟`:`${exerciseMinutes} 分钟 · 点击输入`,36,y+244,318,BTN.md,plan?null:editMinutes,plan?'disabled':'outline');
+button(plan?`${plan.minutes} 分钟`:`${exerciseMinutes} 分钟 · 点击输入`,36,y+244,LW-72,BTN.md,plan?null:editMinutes,plan?'disabled':'outline');
 text('30 分钟 = 500 步，按时长线性折算并向下取整。',36,y+308,FS.cap,B.dim);
-button(plan?'计划已锁定':'锁定计划',36,y+328,318,BTN.md,!plan&&day&&left>0?()=>{
+button(plan?'计划已锁定':'锁定计划',36,y+328,LW-72,BTN.md,!plan&&day&&left>0?()=>{
 const minutes=Number(exerciseMinutes);
 if(!C.SPORTS.includes(exerciseSport) || !/^\d+$/.test(exerciseMinutes) || !Number.isInteger(minutes) || minutes<1 || minutes>1440) {ctx.exerciseMessage='请选择项目并输入有效时长。';return;}
 if(ctx.keyboardOpen && typeof ctx.wx.hideKeyboard==='function') ctx.wx.hideKeyboard();
@@ -1848,7 +1810,7 @@ exercise.plan={sport:exerciseSport,minutes,date:day,start:Date.now(),end:null};p
 }:null,plan?'disabled':'primary');
 const hint='完美完成计划可得智慧 +4 / +6 / +8';
 g.font=FS.cap+'px '+ctx.fontFamily;
-const hintW=g.measureText(hint).width, groupLeft=(W-(hintW+8+26))/2, circleX=groupLeft+hintW+8+13;
+const hintW=g.measureText(hint).width, groupLeft=(LW-(hintW+8+26))/2, circleX=groupLeft+hintW+8+13;
 text(hint,groupLeft,y+392,FS.cap,B.dim);
 g.beginPath();g.arc(circleX,y+392,13,0,Math.PI*2);g.strokeStyle=B.dim;g.lineWidth=1.5;g.stroke();
 text('?',circleX,y+392,FS.sub,B.dim,true,'center');
@@ -1858,23 +1820,24 @@ const ready=!!plan&&!running;
 if(plan&&Number.isFinite(plan.start)) {
 const remain=Math.max(0,plan.start+plan.minutes*60000-Date.now());
 const end=plan.end;
-text(end?`已结束 · 00:00:00`:fmtClock(remain),195,h-232,40,'#d63b3b',true,'center');
+text(end?`已结束 · 00:00:00`:fmtClock(remain),LW/2,h-232,40,'#d63b3b',true,'center');
 } else {
 const summaryY=(392+(h-126))/2;
-rect(36,summaryY-22,318,44,R.md,'#f7f1e5');
-text(`今日已打卡 ${done} / ${C.EXERCISE_LIMIT} 次 · 计划未锁定`,195,summaryY,FS.sub,B.dim,false,'center');
+rect(36,summaryY-22,LW-72,44,R.md,'#f7f1e5');
+text(`今日已打卡 ${done} / ${C.EXERCISE_LIMIT} 次 · 计划未锁定`,LW/2,summaryY,FS.sub,B.dim,false,'center');
 }
-button(choosingPhoto?'正在选择照片…':left===0?'今日打卡次数已用完':running?'倒计时中…':'选择照片并打卡',36,h-126,318,BTN.md,ready&&!choosingPhoto&&day&&left>0?photoExercise:null,ready&&left>0?'subtle':'disabled');
-if(running) button('提前结束运动',36,h-180,318,BTN.md,()=>show('exerciseStop'),'outline');
-wrap(exerciseMessage||(simulationHome?(day?(left>0?`模拟打卡每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；补充步数计入模拟任务。`:'今日模拟打卡次数已用完。'):'模拟赛季未开始或不在赛季内，请先在开发模拟设置中开始模拟赛季。'):!current.season.id?'赛季未配置，请先配置并同步微信运动后再打卡。':!day?'当前不在赛季内，无法打卡。':left>0?`每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；未结束的计时跨日仍保持锁定。`:'今日打卡次数已用完。'),36,h-62,316,18,B.pink,FS.sub);
+button(choosingPhoto?'正在选择照片…':left===0?'今日打卡次数已用完':running?'倒计时中…':'选择照片并打卡',36,h-126,LW-72,BTN.md,ready&&!choosingPhoto&&day&&left>0?photoExercise:null,ready&&left>0?'subtle':'disabled');
+if(running) button('提前结束运动',36,h-180,LW-72,BTN.md,()=>show('exerciseStop'),'outline');
+wrap(exerciseMessage||(simulationHome?(day?(left>0?`模拟打卡每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；补充步数计入模拟任务。`:'今日模拟打卡次数已用完。'):'模拟赛季未开始或不在赛季内，请先在开发模拟设置中开始模拟赛季。'):!current.season.id?'赛季未配置，请先配置并同步微信运动后再打卡。':!day?'当前不在赛季内，无法打卡。':left>0?`每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；未结束的计时跨日仍保持锁定。`:'今日打卡次数已用完。'),36,h-62,LW-72,18,B.pink,FS.sub);
 }
 function exerciseStop(ctx, y) {
-const { state, text, wrap, button, show, persist } = ctx;
+const { state, text, wrap, button, show, persist, LW } = ctx;
 const p=state[state.mode].exercise.plan;
 text('提前结束运动',36,y+34,FS.sheet,B.light,true);
-wrap('未到计划时长就结束，补充步数将按已运动时间比例折算，确认结束本次运动吗？',36,y+82,316,20,B.dim,FS.body);
-button('继续运动',36,y+158,150,BTN.md,()=>show('exercise'),'outline');
-button('确认结束',204,y+158,150,BTN.md,()=>{
+wrap('未到计划时长就结束，补充步数将按已运动时间比例折算，确认结束本次运动吗？',36,y+82,LW-72,20,B.dim,FS.body);
+const bw=(LW-72-18)/2;
+button('继续运动',36,y+158,bw,BTN.md,()=>show('exercise'),'outline');
+button('确认结束',36+bw+18,y+158,bw,BTN.md,()=>{
 const plan=state[state.mode].exercise.plan;
 if(plan && Number.isFinite(plan.start)) plan.end=Date.now();
 persist();ctx.exerciseMessage='已提前结束运动，点击打卡完成结算。';show('exercise');
@@ -1886,86 +1849,93 @@ module.exports = { sports, exercise, exerciseStop };
 const C = require('./core');
 const { B, R, FS, BTN, num, snackIcons, feedDuration } = require('./ui-kit');
 function training(ctx, y) {
-const { state, simulationHome, simulation, currentTraining, currentAttributes, text, rect, hit, show, button, persist } = ctx;
+const { state, simulationHome, simulation, currentTraining, currentAttributes, text, rect, hit, show, button, persist, LW } = ctx;
 text('训练能力',36,y+32,FS.sheet,B.light,true);
 text(`${state.animal} · 可分配 ${currentTraining().points} 点 · 每次加 1 点`,36,y+67,FS.sub,B.dim);
 const attributeScale=C.ATTRIBUTE_CAPS[0];
+const btnX=LW-86, valueRight=btnX-8, barW=Math.max(60,valueRight-176);
 C.ATTRIBUTES.forEach((label,i)=>{
-const yy=y+90+i*54, value=currentAttributes()[i], bar=122;
+const yy=y+90+i*54, value=currentAttributes()[i];
 text(label,36,yy+20,FS.body,B.light,true);
-rect(124,yy+14,bar,12,6,'#f4eee2');
-if(value>0) rect(124,yy+14,Math.max(3,bar*Math.min(value/attributeScale,1)),12,6,['#edb9c5','#aad9cb','#ecc999','#bcb6df','#a9cfe0','#e0be65'][i]);
-if(i!==C.WISDOM && currentTraining().points && currentTraining().attributes[i]<C.ATTRIBUTE_CAPS[i]) button('+1',304,yy,50,BTN.sm,()=>{if(simulationHome) {simulation.training=C.allocate(simulation.training,i);ctx.saveSimulation();} else {ctx.state[state.mode].training=C.allocate(currentTraining(),i);persist();}},'primary');
+rect(124,yy+14,barW,12,6,'#f4eee2');
+if(value>0) rect(124,yy+14,Math.max(3,barW*Math.min(value/attributeScale,1)),12,6,['#edb9c5','#aad9cb','#ecc999','#bcb6df','#a9cfe0','#e0be65'][i]);
+if(i!==C.WISDOM && currentTraining().points && currentTraining().attributes[i]<C.ATTRIBUTE_CAPS[i]) button('+1',btnX,yy,50,BTN.sm,()=>{if(simulationHome) {simulation.training=C.allocate(simulation.training,i);ctx.saveSimulation();} else {ctx.state[state.mode].training=C.allocate(currentTraining(),i);persist();}},'primary');
 if(i===C.WISDOM) {
-rect(304,yy,50,BTN.sm,R.sm-2,'#f1ece1');
-text('+1',329,yy+BTN.sm/2,FS.body,'#b4a89a',true,'center');
+rect(btnX,yy,50,BTN.sm,R.sm-2,'#f1ece1');
+text('+1',btnX+25,yy+BTN.sm/2,FS.body,'#b4a89a',true,'center');
 text('运动获得',36,yy+36,FS.cap,B.dim);
-hit(24,yy-6,272,46,()=>{ctx.wisdomFrom='training';show('wisdomHelp');});
+hit(24,yy-6,LW-118,46,()=>{ctx.wisdomFrom='training';show('wisdomHelp');});
 }
-text(num(value),296,yy+20,FS.h3,B.light,true,'right');
+text(num(value),valueRight,yy+20,FS.h3,B.light,true,'right');
 });
 text(`基础属性 + 已分配点；满格代表 ${attributeScale}。`,36,y+433,FS.cap,B.dim);
 text(simulationHome?'模拟训练点独立保存，不影响真实奖励。':'每日达标得 2 点；智慧只能由运动计划完美完成获得。',36,y+454,FS.cap,B.dim);
 }
+function snackOrder(state) {
+const list=C.SNACKS.map((name,index)=>({name,index,count:state.snacks[name]||0}));
+return [...list.filter(item=>item.count>0),...list.filter(item=>!item.count)];
+}
 function snacks(ctx, y) {
-const { state, text, rect, hit, g, show, persist, feeding, button } = ctx;
-text('点心',195,y+32,FS.sheet,B.light,true,'center');
-rect(308,y+15,34,34,10,B.honey,B.line);
-text('?',325,y+32,FS.sheet,B.dim,true,'center');
-hit(308,y+15,34,34,()=>show('snackHelp'));
-text(`${state.animal} · 已喂养 ${state.fed[state.animal]} 次`,195,y+66,FS.sub,B.dim,true,'center');
-text('点选点心喂养 · 运动打卡可获得',195,y+91,FS.cap,B.dim,false,'center');
-C.SNACKS.forEach((name,i)=>{
-const x=33+i%2*163, yy=y+110+Math.floor(i/2)*61, count=state.snacks[name];
-rect(x,yy,155,54,R.md,'#fdf6e9');
+const { state, text, rect, hit, g, show, persist, feeding, button, LW } = ctx;
+text('点心',LW/2,y+32,FS.sheet,B.light,true,'center');
+rect(LW-82,y+15,34,34,10,B.honey,B.line);
+text('?',LW-65,y+32,FS.sheet,B.dim,true,'center');
+hit(LW-82,y+15,34,34,()=>show('snackHelp'));
+text(`${state.animal} · 已喂养 ${state.fed[state.animal]} 次`,LW/2,y+66,FS.sub,B.dim,true,'center');
+text('点选点心喂养 · 运动打卡可获得',LW/2,y+91,FS.cap,B.dim,false,'center');
+const gap=8, cols=LW>=470?3:2, cardW=(LW-72-(cols-1)*gap)/cols;
+snackOrder(state).forEach(({name,index,count},i)=>{
+const x=36+i%cols*(cardW+gap), yy=y+110+Math.floor(i/cols)*61;
+rect(x,yy,cardW,54,R.md,'#fdf6e9');
 text(name,x+46,yy+18,FS.sub,B.light,true);
-text(`×${count}`,x+143,yy+18,FS.cap,B.dim,true,'right');
+text(`×${count}`,x+cardW-12,yy+18,FS.cap,B.dim,true,'right');
 g.save();g.globalAlpha=count?1:.4;
-text(snackIcons[i],x+23,yy+27,24,B.light,false,'center');
+text(snackIcons[index],x+23,yy+27,24,B.light,false,'center');
 g.restore();
-if(count) hit(x,yy,155,54,()=>{
+if(count) hit(x,yy,cardW,54,()=>{
 if(feeding && Date.now()-feeding.start<feedDuration) return;
 const next=C.feedSnack(state,name);
 if(next===state) return;
-ctx.state=next;ctx.feeding={start:Date.now(),animal:next.animal,icon:snackIcons[i]};persist();show('');
+ctx.state=next;ctx.feeding={start:Date.now(),animal:next.animal,icon:snackIcons[index]};persist();show('');
 });
+else rect(x,yy,cardW,54,R.md,'rgba(14,10,8,0.28)');
 });
-button('关闭',36,y+550,318,BTN.lg,()=>show(''),'subtle');
+button('关闭',36,y+550,LW-72,BTN.lg,()=>show(''),'subtle');
 }
 function snackHelp(ctx, y) {
-const { simulationHome, text, wrap, button, show } = ctx;
-text('点心说明',195,y+38,FS.sheet,B.light,true,'center');
+const { simulationHome, text, wrap, button, show, LW } = ctx;
+text('点心说明',LW/2,y+38,FS.sheet,B.light,true,'center');
 text('如何获得',36,y+87,FS.h3,B.light,true);
-wrap(simulationHome?'模拟广告与运动计划打卡可获得点心，奖励仅限模拟模式。':'运动计划打卡和完整观看已配置的广告可获得点心。',36,y+113,316,21,B.dim,FS.body);
+wrap(simulationHome?'模拟广告与运动计划打卡可获得点心，奖励仅限模拟模式。':'运动计划打卡和完整观看已配置的广告可获得点心。',36,y+113,LW-72,21,B.dim,FS.body);
 text('点心有什么用',36,y+180,FS.h3,B.light,true);
-wrap('点击已拥有的点心可喂养当前生肖并记录喂养次数，目前不影响属性或比赛。',36,y+206,316,21,B.dim,FS.body);
-button('返回点心',36,y+255,318,BTN.md,()=>show('snacks'),'subtle');
+wrap('点击已拥有的点心可喂养当前生肖并记录喂养次数，目前不影响属性或比赛。',36,y+206,LW-72,21,B.dim,FS.body);
+button('返回点心',36,y+255,LW-72,BTN.md,()=>show('snacks'),'subtle');
 }
 function wisdomHelp(ctx, y) {
-const { text, wrap, button, show, wisdomFrom } = ctx;
-text('智慧说明',195,y+34,FS.sheet,B.light,true,'center');
+const { text, wrap, button, show, wisdomFrom, LW } = ctx;
+text('智慧说明',LW/2,y+34,FS.sheet,B.light,true,'center');
 text('如何获得（唯一途径：运动定制计划）',36,y+76,FS.h3,B.light,true);
-wrap('① 进入「运动定制计划」，选择运动项目与时长后点击「锁定计划」。',36,y+102,316,20,B.dim,FS.body);
-wrap('② 倒计时完整走完，再选择照片完成打卡，才算完美完成计划。',36,y+146,316,20,B.dim,FS.body);
-wrap('③ 提前结束、倒计时未到、未选择照片或跨日失效，都不发放智慧。',36,y+190,316,20,B.dim,FS.body);
+wrap('① 进入「运动定制计划」，选择运动项目与时长后点击「锁定计划」。',36,y+102,LW-72,20,B.dim,FS.body);
+wrap('② 倒计时完整走完，再选择照片完成打卡，才算完美完成计划。',36,y+146,LW-72,20,B.dim,FS.body);
+wrap('③ 提前结束、倒计时未到、未选择照片或跨日失效，都不发放智慧。',36,y+190,LW-72,20,B.dim,FS.body);
 text('可得档位',36,y+238,FS.h3,B.light,true);
-wrap('满 30 分钟 +4 · 满 60 分钟 +6 · 满 90 分钟 +8；单次最多 8 点，不足 30 分钟不发放。',36,y+264,316,20,B.dim,FS.body);
-wrap('获得后自动加点，不占用可分配训练点；上限 999，与其他属性一致。',36,y+312,316,20,B.dim,FS.body);
+wrap('满 30 分钟 +4 · 满 60 分钟 +6 · 满 90 分钟 +8；单次最多 8 点，不足 30 分钟不发放。',36,y+264,LW-72,20,B.dim,FS.body);
+wrap('获得后自动加点，不占用可分配训练点；上限 999，与其他属性一致。',36,y+312,LW-72,20,B.dim,FS.body);
 text('智慧有什么用',36,y+356,FS.h3,B.light,true);
-wrap('智慧决定技能释放间隔：max(0.9 秒, 4.2 秒 − 智慧 × 0.06 秒)。间隔越短，同一路段内释放次数越多，已习得技能的减免按释放次数放大，单路段最高减免 6 秒。',36,y+382,316,20,B.dim,FS.body);
-wrap('智慧同时降低跨越障碍的耗时，最多减免 60%；日常步数达标只给训练点，不产生智慧。',36,y+466,316,20,B.pink,FS.sub);
-button('返回',36,y+516,318,BTN.lg,()=>show(wisdomFrom),'subtle');
+wrap('智慧决定技能释放间隔：max(0.9 秒, 4.2 秒 − 智慧 × 0.06 秒)。间隔越短，同一路段内释放次数越多，已习得技能的减免按释放次数放大，单路段最高减免 6 秒。',36,y+382,LW-72,20,B.dim,FS.body);
+wrap('智慧同时降低跨越障碍的耗时，最多减免 60%；日常步数达标只给训练点，不产生智慧。',36,y+466,LW-72,20,B.pink,FS.sub);
+button('返回',36,y+516,LW-72,BTN.lg,()=>show(wisdomFrom),'subtle');
 }
 function adResultPage(ctx, y) {
-const { adResult, status, state, text, wrap, button, show } = ctx;
+const { adResult, status, state, text, wrap, button, show, LW } = ctx;
 text(adResult?'恭喜获得奖励':'广告奖励',36,y+34,FS.sheet,B.light,true);
 if(adResult) {
 text(`奖励进度 ${num(C.AD_STEPS)} 步`,36,y+88,FS.h2,B.light,true);
 text(`随机点心：${adResult.snack} ×1`,36,y+128,FS.h3,B.light,true);
-wrap(adResult.animal?`生肖奖励：${adResult.quality} ${adResult.animal}（当前品质：${state.qualities[adResult.animal]}）`:'生肖奖励：本次未中奖',36,y+169,316,20,B.dim,FS.body);
+wrap(adResult.animal?`生肖奖励：${adResult.quality} ${adResult.animal}（当前品质：${state.qualities[adResult.animal]}）`:'生肖奖励：本次未中奖',36,y+169,LW-72,20,B.dim,FS.body);
 text(`技能：${adResult.skill} · 可重复获得并叠加，技能越多越强`,36,y+218,FS.sub,B.dim);
 text(adResult.skin?`皮肤：${C.SKIN_BY_ID.get(adResult.skin).name}`:'皮肤：本次未中奖',36,y+246,FS.cap,adResult.skin?B.pink:B.dim,!!adResult.skin);
-} else wrap(status||'本日次数已用完或赛季外不可领取。',36,y+95,316,20,B.dim,FS.body);
+} else wrap(status||'本日次数已用完或赛季外不可领取。',36,y+95,LW-72,20,B.dim,FS.body);
 }
 module.exports = { training, snacks, snackHelp, wisdomHelp, adResultPage };
 },
@@ -2002,8 +1972,35 @@ target.addEventListener('unhandledrejection', event => report('promise', event &
 module.exports = { createTelemetry, ERROR_LOG_KEY };
 },
 './core': (module, require) => {
-const motion = require('./race-motion');
-const { firstYear, dates } = require('./new-years');
+const data = require('./core-data');
+const time = require('./core-time');
+const progress = require('./core-progress');
+const race = require('./core-race');
+const state = require('./core-state');
+module.exports = {
+ZODIAC: data.ZODIAC, EXTRA_SKILLS: data.EXTRA_SKILLS, SKILL_CATALOG: data.SKILL_CATALOG, SKILL_LIMIT: data.SKILL_LIMIT, SKILL_CAP: data.SKILL_CAP,
+learnableSkills: data.learnableSkills, fixedSkills: data.fixedSkills, skillBonus: data.skillBonus, skillInterval: data.skillInterval, recordAdoption: data.recordAdoption,
+SNACKS: data.SNACKS, feedSnack: data.feedSnack, QUALITIES: data.QUALITIES,
+COLOR_IDS: data.COLOR_IDS, normalizeColor: data.normalizeColor, playerName: data.playerName,
+PHASES: data.PHASES, TRAIN: data.TRAIN, ATTRIBUTES: data.ATTRIBUTES, WISDOM: data.WISDOM, ATTRIBUTE_CAPS: data.ATTRIBUTE_CAPS,
+BASE_ATTRIBUTES: data.BASE_ATTRIBUTES, totalAttributes: data.totalAttributes,
+SKINS: data.SKINS, SKIN_COUNT: data.SKIN_COUNT, SKIN_BY_ID: data.SKIN_BY_ID, SKIN_AD_CHANCE: data.SKIN_AD_CHANCE,
+skinsOf: data.skinsOf, cleanSkins: data.cleanSkins, wornSkin: data.wornSkin, unownedSkins: data.unownedSkins, grantSkin: data.grantSkin, wearSkin: data.wearSkin,
+skinBonus: data.skinBonus, wornBonus: data.wornBonus, totalWithSkin: data.totalWithSkin, trainWithSkin: data.trainWithSkin,
+CHECKIN_DAYS: data.CHECKIN_DAYS, CHECKIN_SNACKS: data.CHECKIN_SNACKS, claimCheckin: data.claimCheckin,
+firstYear: time.firstYear, lastYear: time.lastYear, DAY: time.DAY, BEIJING: time.BEIJING, SEASON_DAYS: time.SEASON_DAYS, DEMO: time.DEMO,
+dateMs: time.dateMs, bjDay: time.bjDay, dayPlus: time.dayPlus, seasonDay: time.seasonDay, validDay: time.validDay,
+zodiacByBirth: time.zodiacByBirth, birthMonth: time.birthMonth, qi: time.qi, stage: time.stage,
+SPORTS: progress.SPORTS, AD_LIMIT: progress.AD_LIMIT, AD_STEPS: progress.AD_STEPS, EXERCISE_LIMIT: progress.EXERCISE_LIMIT,
+exerciseWisdom: progress.exerciseWisdom, qualityProbabilities: progress.qualityProbabilities, completeExercise: progress.completeExercise, adReward: progress.adReward,
+rewardDays: progress.rewardDays, dailyGoal: progress.dailyGoal, training: progress.training, allocate: progress.allocate,
+FIELDS: race.FIELDS, START_WINDOW: race.START_WINDOW, fieldSize: race.fieldSize, sprintPace: race.sprintPace,
+snapshot: race.snapshot, standardSnapshot: race.standardSnapshot, race: race.race, position: race.position,
+liveStandings: race.liveStandings, overtakeCues: race.overtakeCues,
+mergeSync: state.mergeSync, totals: state.totals, normalizeState: state.normalizeState, applyRealSync: state.applyRealSync
+};
+},
+'./core-data': (module, require) => {
 const ZODIAC = ['鼠','牛','虎','兔','龙','蛇','马','羊','猴','鸡','狗','猪'];
 const SKILL_NAMES = [['灵巧起步','穿隙疾行','机敏冲刺'],['稳健起步','蛮力登坡','坚韧冲线'],['猛虎启程','山林突进','王者飞跃'],['轻盈起跳','跃岭穿云','月影冲刺'],['腾云启程','龙鳞破坡','飞龙冲线'],['蜿蜒起步','灵蛇绕障','疾鳞突袭'],['踏风启程','骏蹄攀坡','追风冲线'],['柔韧起步','踏青越岭','绵力冲刺'],['灵猴起跑','攀枝越障','摘星冲刺'],['晨鸣启程','振羽登坡','金羽冲刺'],['忠勇起步','疾犬越岭','奋力追逐'],['福气启程','憨力攀坡','福星冲刺']];
 const EXTRA_SKILLS = ['疾风诀窍','登山诀窍','冲线诀窍'];
@@ -2045,11 +2042,67 @@ function feedSnack(state, snack) {
 if(!SNACKS.includes(snack) || !state.snacks[snack]) return state;
 return {...state,snacks:{...state.snacks,[snack]:state.snacks[snack]-1},fed:{...state.fed,[state.animal]:Math.min(1000000,(state.fed[state.animal]||0)+1)}};
 }
+const PHASES = ['起跑', '坡道', '冲刺'];
+const TRAIN = ['爆发', '耐力', '速度'];
+const ATTRIBUTES = ['耐力', '速度', '力量', '智慧', '气性', '运气'];
+const WISDOM = 3;
+const ATTRIBUTE_CAPS = [999,999,999,999,999,999];
+const cleanAttributes = values => ATTRIBUTES.map((_,i)=>Number.isSafeInteger(values && values[i]) && values[i]>=0 ? Math.min(values[i],ATTRIBUTE_CAPS[i]) : 0);
+const BASE_ATTRIBUTES = Object.freeze([66,143,164,0,6,12]);
+const totalAttributes = (animal, values) => BASE_ATTRIBUTES.map((base,i)=>base+cleanAttributes(values)[i]);
+const { SKINS, SKIN_COUNT, SKIN_BY_ID, SKIN_AD_CHANCE, skinsOf, cleanSkins, wornSkins, wornSkin, unownedSkins, grantSkin, wearSkin, skinBonus, wornBonus, totalWithSkin, trainWithSkin, CHECKIN_DAYS, CHECKIN_SNACKS, cleanCheckin, claimCheckin } =
+require('./skins')({ ZODIAC, ATTRIBUTE_CAPS, totalAttributes, cleanAttributes, SNACKS });
+module.exports = { ZODIAC, SKILL_NAMES, EXTRA_SKILLS, SKILL_CATALOG, SKILL_LIMIT, SKILL_CAP, fixedSkills, learnableSkills, cleanSkills, skillBonus, skillInterval, recordAdoption,
+COLOR_IDS, normalizeColor, playerName, QUALITIES, SNACKS, SNACK_WEIGHTS, SNACK_WEIGHT_TOTAL, snackCount, feedSnack,
+PHASES, TRAIN, ATTRIBUTES, WISDOM, ATTRIBUTE_CAPS, BASE_ATTRIBUTES, cleanAttributes, totalAttributes,
+SKINS, SKIN_COUNT, SKIN_BY_ID, SKIN_AD_CHANCE, skinsOf, cleanSkins, wornSkins, wornSkin, unownedSkins, grantSkin, wearSkin, skinBonus, wornBonus, totalWithSkin, trainWithSkin, CHECKIN_DAYS, CHECKIN_SNACKS, cleanCheckin, claimCheckin };
+},
+'./core-time': (module, require) => {
+const { firstYear, dates } = require('./new-years');
+const ZODIAC = require('./core-data').ZODIAC;
 const lastYear=firstYear+dates.length-1;
 const DAY = 86400000;
 const BEIJING = 8 * 3600000;
 const SEASON_DAYS = 15;
 const DEMO = { id: 'demo-v1', start: '2000-01-01' };
+function dateMs(date) {
+if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
+const ms = Date.parse(date + 'T00:00:00.000Z');
+return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date ? ms : NaN;
+}
+function bjDay(ms) { return new Date(ms + BEIJING).toISOString().slice(0, 10); }
+function dayPlus(date, n) { return new Date(dateMs(date) + n * DAY).toISOString().slice(0, 10); }
+function seasonDay(date, start) { return (dateMs(date) - dateMs(start)) / DAY; }
+function validDay(i) { return Number.isInteger(i) && i >= 0 && i < SEASON_DAYS; }
+function zodiacByBirth(birth) {
+if (!Number.isFinite(dateMs(birth))) return null;
+const year = Number(birth.slice(0, 4));
+const cutoff = dates[year - firstYear];
+if (!cutoff) return null;
+const mmdd = Number(birth.slice(5, 7)) * 100 + Number(birth.slice(8, 10));
+return ZODIAC[((year - Number(mmdd < cutoff) - 4) % 12 + 12) % 12];
+}
+function birthMonth(year, month, today, side) {
+if (!Number.isInteger(year) || !Number.isInteger(month) || month<1 || month>12) return { status: 'pending' };
+const ym=`${year}-${String(month).padStart(2,'0')}`;
+if (ym>today.slice(0,7)) return { status: 'future' };
+if (year<firstYear || year>lastYear) return { status: 'unsupported' };
+const cutoff=dates[year-firstYear], cutoffMonth=Math.floor(cutoff/100);
+const first=ym+'-01', boundary=ym+'-'+String(cutoff%100).padStart(2,'0');
+if (month!==cutoffMonth || cutoff%100===1) return { status:'ok', animal:zodiacByBirth(first) };
+if (boundary>today) return side==='after'?{ status:'future' }:{ status:'ok', animal:zodiacByBirth(first) };
+if (side!=='before' && side!=='after') return { status:'boundary', day:cutoff%100 };
+return { status:'ok', animal:zodiacByBirth(side==='before'?first:boundary) };
+}
+function qi(steps) { return Math.floor(Math.min(3000, steps) / 30); }
+function stage(total) { return total >= 300 ? 2 : total >= 100 ? 1 : 0; }
+module.exports = { firstYear, lastYear, DAY, BEIJING, SEASON_DAYS, DEMO, dateMs, bjDay, dayPlus, seasonDay, validDay, zodiacByBirth, birthMonth, qi, stage };
+},
+'./core-progress': (module, require) => {
+const D = require('./core-data');
+const T = require('./core-time');
+const { SNACKS, SNACK_WEIGHTS, SNACK_WEIGHT_TOTAL, QUALITIES, ZODIAC, ATTRIBUTES, ATTRIBUTE_CAPS, WISDOM, totalAttributes, cleanAttributes, cleanSkills, learnableSkills, unownedSkins, grantSkin, SKIN_AD_CHANCE } = D;
+const { DEMO, validDay, seasonDay } = T;
 const AD_LIMIT = 20;
 const AD_STEPS = 500;
 const EXERCISE_LIMIT = 10;
@@ -2102,16 +2155,6 @@ const wisdom=exerciseWisdom(exercise.plan);
 if(wisdom) next.training={...next.training,attributes:next.training.attributes.map((value,i)=>i===WISDOM?Math.min(ATTRIBUTE_CAPS[WISDOM],value+wisdom):value)};
 return grantPool({...state,[mode]:next},mode,rand).state;
 }
-const PHASES = ['起跑', '坡道', '冲刺'];
-const TRAIN = ['爆发', '耐力', '速度'];
-const ATTRIBUTES = ['耐力', '速度', '力量', '智慧', '气性', '运气'];
-const WISDOM = 3;
-const ATTRIBUTE_CAPS = [999,999,999,999,999,999];
-const cleanAttributes = values => ATTRIBUTES.map((_,i)=>Number.isSafeInteger(values && values[i]) && values[i]>=0 ? Math.min(values[i],ATTRIBUTE_CAPS[i]) : 0);
-const BASE_ATTRIBUTES = Object.freeze([66,143,164,0,6,12]);
-const totalAttributes = (animal, values) => BASE_ATTRIBUTES.map((base,i)=>base+cleanAttributes(values)[i]);
-const { SKINS, SKIN_COUNT, SKIN_BY_ID, SKIN_AD_CHANCE, skinsOf, cleanSkins, wornSkins, wornSkin, unownedSkins, grantSkin, wearSkin, skinBonus, wornBonus, totalWithSkin, trainWithSkin, CHECKIN_DAYS, CHECKIN_SNACKS, cleanCheckin, claimCheckin } =
-require('./skins')({ ZODIAC, ATTRIBUTE_CAPS, totalAttributes, cleanAttributes, SNACKS });
 function dailyGoal(index) {
 return Number.isSafeInteger(index) && index>=0 ? Math.min(20000,8000+index*500) : null;
 }
@@ -2183,6 +2226,13 @@ if(!pool.length || !Number.isFinite(roll) || roll>=SKIN_AD_CHANCE) return result
 const skin=pool[Math.min(pool.length-1,Math.floor(roll*pool.length))];
 return {...result,state:grantSkin(result.state,skin),skin};
 }
+module.exports = { SPORTS, AD_LIMIT, AD_STEPS, EXERCISE_LIMIT, exerciseData, exerciseSteps, exerciseWisdom, completeExercise,
+qualityProbabilities, grantPool, adReward, rewardDays, cleanBonus, cleanAdCounts, dailyGoal, training, allocate };
+},
+'./core-race': (module, require) => {
+const motion = require('./race-motion');
+const { ZODIAC, PHASES, WISDOM, SKILL_CAP, normalizeColor, cleanAttributes, totalAttributes, skillBonus, skillInterval } = require('./core-data');
+const { stage } = require('./core-time');
 const SEED = 20261209;
 const FIELDS = [4,8,12];
 const START_WINDOW = 2900;
@@ -2196,88 +2246,6 @@ const rate=(SPRINT_DIST[leg+1]-SPRINT_DIST[leg])/(SPRINT_TIME[leg+1]-SPRINT_TIME
 return { leg, rate, distance:SPRINT_DIST[leg]+(clock-SPRINT_TIME[leg])*rate };
 }
 const fieldSize = size => FIELDS.includes(size) ? size : 4;
-function dateMs(date) {
-if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
-const ms = Date.parse(date + 'T00:00:00.000Z');
-return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date ? ms : NaN;
-}
-function bjDay(ms) { return new Date(ms + BEIJING).toISOString().slice(0, 10); }
-function dayPlus(date, n) { return new Date(dateMs(date) + n * DAY).toISOString().slice(0, 10); }
-function seasonDay(date, start) { return (dateMs(date) - dateMs(start)) / DAY; }
-function validDay(i) { return Number.isInteger(i) && i >= 0 && i < SEASON_DAYS; }
-function zodiacByBirth(birth) {
-if (!Number.isFinite(dateMs(birth))) return null;
-const year = Number(birth.slice(0, 4));
-const cutoff = dates[year - firstYear];
-if (!cutoff) return null;
-const mmdd = Number(birth.slice(5, 7)) * 100 + Number(birth.slice(8, 10));
-return ZODIAC[((year - Number(mmdd < cutoff) - 4) % 12 + 12) % 12];
-}
-function birthMonth(year, month, today, side) {
-if (!Number.isInteger(year) || !Number.isInteger(month) || month<1 || month>12) return { status: 'pending' };
-const ym=`${year}-${String(month).padStart(2,'0')}`;
-if (ym>today.slice(0,7)) return { status: 'future' };
-if (year<firstYear || year>lastYear) return { status: 'unsupported' };
-const cutoff=dates[year-firstYear], cutoffMonth=Math.floor(cutoff/100);
-const first=ym+'-01', boundary=ym+'-'+String(cutoff%100).padStart(2,'0');
-if (month!==cutoffMonth || cutoff%100===1) return { status:'ok', animal:zodiacByBirth(first) };
-if (boundary>today) return side==='after'?{ status:'future' }:{ status:'ok', animal:zodiacByBirth(first) };
-if (side!=='before' && side!=='after') return { status:'boundary', day:cutoff%100 };
-return { status:'ok', animal:zodiacByBirth(side==='before'?first:boundary) };
-}
-function qi(steps) { return Math.floor(Math.min(3000, steps) / 30); }
-function stage(total) { return total >= 300 ? 2 : total >= 100 ? 1 : 0; }
-function mergeSync(days, season, sync) {
-if (!season || !sync || sync.seasonId !== season.id || !validDay(seasonDay(sync.date, season.start)) || !Number.isSafeInteger(sync.steps) || sync.steps < 0) return days;
-const previous = days[sync.date];
-if (previous !== undefined && previous >= sync.steps) return days;
-return Object.assign({}, days, { [sync.date]: sync.steps });
-}
-function totals(days, season) {
-if (!season || !Number.isFinite(dateMs(season.start))) return null;
-const daily = Array.from({ length: SEASON_DAYS }, (_, i) => qi(days[dayPlus(season.start, i)] || 0));
-const total = daily.reduce((a, b) => a + b, 0);
-return { daily, total, stage: stage(total) };
-}
-function normalizeState(value) {
-const s = value && value.version === 1 ? value : {};
-const cleanDays = (days, season) => Object.keys(days || {}).reduce((acc, date) => mergeSync(acc, season, { seasonId: season.id, date, steps: days[date] }), {});
-const real = s.real && typeof s.real.id === 'string' && Number.isFinite(dateMs(s.real.start)) && typeof s.real.account === 'string'
-? { id: s.real.id, start: s.real.start, account: s.real.account, days: cleanDays(s.real.days, s.real) } : null;
-if(real) { real.bonus=cleanBonus(s.real.bonus,real);real.adCounts=cleanAdCounts(s.real.adCounts,real.bonus,real);real.exercise=exerciseData(s.real.exercise,real);real.training=training(s.real.training,rewardDays(rewardDays(real.days,real.exercise.days),real.bonus),real); }
-const d = s.demo || {};
-const demoDays=cleanDays(d.days, DEMO);
-const demoBonus=cleanBonus(d.bonus,DEMO);
-const demoExercise=exerciseData(d.exercise,DEMO);
-const cleanChoice = x => [0, 1, 2].includes(x) ? x : 0;
-const replay = x => x && (x.version === 1 || x.version === 2) ? Object.assign({}, x, { color: normalizeColor(x.color) }) : null;
-const qualities=ZODIAC.reduce((result,animal)=>{
-if(QUALITIES.includes(s.qualities && s.qualities[animal])) result[animal]=s.qualities[animal];
-return result;
-},{});
-const snacks=Object.fromEntries(SNACKS.map(name=>[name,snackCount(s.snacks && s.snacks[name])]));
-const fed=Object.fromEntries(ZODIAC.map(animal=>[animal,snackCount(s.fed && s.fed[animal])]));
-const animal=ZODIAC.includes(s.animal) ? s.animal : '龙';
-const lineage=Array.isArray(s.lineage)?s.lineage.filter(a=>ZODIAC.includes(a)).slice(-100):s.version===1 && s.adopted!==false?[animal]:[];
-const skins=cleanSkins(s.skins), worn=wornSkins(s.worn,skins);
-return { version: 1, name: playerName(s.name)||animal, animal, color: normalizeColor(s.color), qualities, snacks, fed, lineage, skills:cleanSkills(s.skills), skins, worn, checkin:cleanCheckin(s.checkin), adopted: s.version===1 && s.adopted!==false,
-demo: { today: validDay(d.today) ? d.today : 0, days: demoDays, bonus:demoBonus, adCounts:cleanAdCounts(d.adCounts,demoBonus,DEMO), exercise:demoExercise, training:training(d.training,rewardDays(rewardDays(demoDays,demoExercise.days),demoBonus),DEMO) }, real,
-mode: real && s.mode === 'real' ? 'real' : 'demo',
-replay: { demo: replay(s.replay && s.replay.demo), real: replay(s.replay && s.replay.real) },
-train: cleanChoice(s.train), timing: cleanChoice(s.timing), field: fieldSize(s.field) };
-}
-function applyRealSync(state, payload) {
-if (!payload || payload.source !== 'wechat' || !/^[A-Za-z0-9_-]{1,64}$/.test(payload.seasonId || '') ||
-!/^[a-f0-9]{64}$/.test(payload.account || '') || !validDay(seasonDay(payload.date, payload.start)) ||
-!Number.isSafeInteger(payload.steps) || payload.steps < 0) return state;
-const same = state.real && state.real.id === payload.seasonId && state.real.start === payload.start && state.real.account === payload.account;
-const next = same ? state.real : { id: payload.seasonId, start: payload.start, account: payload.account, days: {}, bonus:{}, adCounts:{} };
-const days = mergeSync(next.days, next, payload);
-return Object.assign({}, state, {
-mode: 'real', real: Object.assign({}, next, { days, exercise:next.exercise||exerciseData(null,next), training:training(next.training,rewardDays(rewardDays(days,(next.exercise||{}).days),next.bonus),next) }),
-replay: state.replay
-});
-}
 function snapshot({ animal, mode, total, train, timing, color, field, attributes, laneSeed }) {
 const snap={ version: 1, seed: SEED, animal, mode, total, train, timing, color: normalizeColor(color) };
 if(attributes!==undefined) snap.attributes=cleanAttributes(attributes);
@@ -2433,7 +2401,65 @@ else if(e.at-prev.at<=225)prev.count++;
 }
 return cues;
 }
-module.exports = { ZODIAC, EXTRA_SKILLS, SKILL_CATALOG, SKILL_LIMIT, SKILL_CAP, learnableSkills, fixedSkills, skillBonus, skillInterval, exerciseWisdom, WISDOM, ATTRIBUTE_CAPS, recordAdoption, SNACKS, SPORTS, AD_LIMIT, AD_STEPS, EXERCISE_LIMIT, qualityProbabilities, completeExercise, feedSnack, adReward, SKINS, SKIN_COUNT, SKIN_BY_ID, SKIN_AD_CHANCE, skinsOf, cleanSkins, wornSkin, unownedSkins, grantSkin, wearSkin, skinBonus, wornBonus, totalWithSkin, trainWithSkin, CHECKIN_DAYS, CHECKIN_SNACKS, claimCheckin, rewardDays, dailyGoal, FIELDS, START_WINDOW, fieldSize, COLOR_IDS, normalizeColor, playerName, firstYear, lastYear, birthMonth, DAY, BEIJING, SEASON_DAYS, DEMO, PHASES, TRAIN, ATTRIBUTES, BASE_ATTRIBUTES, totalAttributes, training, allocate, dateMs, bjDay, dayPlus, seasonDay, validDay, zodiacByBirth, qi, stage, mergeSync, totals, normalizeState, applyRealSync, snapshot, standardSnapshot, race, position, sprintPace, liveStandings, overtakeCues };
+module.exports = { FIELDS, START_WINDOW, fieldSize, sprintPace, snapshot, standardSnapshot, race, position, liveStandings, overtakeCues };
+},
+'./core-state': (module, require) => {
+const { ZODIAC, QUALITIES, SNACKS, normalizeColor, playerName, snackCount, cleanSkills, cleanSkins, wornSkins, cleanCheckin } = require('./core-data');
+const { SEASON_DAYS, DEMO, dateMs, dayPlus, seasonDay, validDay, qi, stage } = require('./core-time');
+const { exerciseData, cleanBonus, cleanAdCounts, training, rewardDays } = require('./core-progress');
+const { fieldSize } = require('./core-race');
+function mergeSync(days, season, sync) {
+if (!season || !sync || sync.seasonId !== season.id || !validDay(seasonDay(sync.date, season.start)) || !Number.isSafeInteger(sync.steps) || sync.steps < 0) return days;
+const previous = days[sync.date];
+if (previous !== undefined && previous >= sync.steps) return days;
+return Object.assign({}, days, { [sync.date]: sync.steps });
+}
+function totals(days, season) {
+if (!season || !Number.isFinite(dateMs(season.start))) return null;
+const daily = Array.from({ length: SEASON_DAYS }, (_, i) => qi(days[dayPlus(season.start, i)] || 0));
+const total = daily.reduce((a, b) => a + b, 0);
+return { daily, total, stage: stage(total) };
+}
+function normalizeState(value) {
+const s = value && value.version === 1 ? value : {};
+const cleanDays = (days, season) => Object.keys(days || {}).reduce((acc, date) => mergeSync(acc, season, { seasonId: season.id, date, steps: days[date] }), {});
+const real = s.real && typeof s.real.id === 'string' && Number.isFinite(dateMs(s.real.start)) && typeof s.real.account === 'string'
+? { id: s.real.id, start: s.real.start, account: s.real.account, days: cleanDays(s.real.days, s.real) } : null;
+if(real) { real.bonus=cleanBonus(s.real.bonus,real);real.adCounts=cleanAdCounts(s.real.adCounts,real.bonus,real);real.exercise=exerciseData(s.real.exercise,real);real.training=training(s.real.training,rewardDays(rewardDays(real.days,real.exercise.days),real.bonus),real); }
+const d = s.demo || {};
+const demoDays=cleanDays(d.days, DEMO);
+const demoBonus=cleanBonus(d.bonus,DEMO);
+const demoExercise=exerciseData(d.exercise,DEMO);
+const cleanChoice = x => [0, 1, 2].includes(x) ? x : 0;
+const replay = x => x && (x.version === 1 || x.version === 2) ? Object.assign({}, x, { color: normalizeColor(x.color) }) : null;
+const qualities=ZODIAC.reduce((result,animal)=>{
+if(QUALITIES.includes(s.qualities && s.qualities[animal])) result[animal]=s.qualities[animal];
+return result;
+},{});
+const snacks=Object.fromEntries(SNACKS.map(name=>[name,snackCount(s.snacks && s.snacks[name])]));
+const fed=Object.fromEntries(ZODIAC.map(animal=>[animal,snackCount(s.fed && s.fed[animal])]));
+const animal=ZODIAC.includes(s.animal) ? s.animal : '龙';
+const lineage=Array.isArray(s.lineage)?s.lineage.filter(a=>ZODIAC.includes(a)).slice(-100):s.version===1 && s.adopted!==false?[animal]:[];
+const skins=cleanSkins(s.skins), worn=wornSkins(s.worn,skins);
+return { version: 1, name: playerName(s.name)||animal, animal, color: normalizeColor(s.color), qualities, snacks, fed, lineage, skills:cleanSkills(s.skills), skins, worn, checkin:cleanCheckin(s.checkin), adopted: s.version===1 && s.adopted!==false,
+demo: { today: validDay(d.today) ? d.today : 0, days: demoDays, bonus:demoBonus, adCounts:cleanAdCounts(d.adCounts,demoBonus,DEMO), exercise:demoExercise, training:training(d.training,rewardDays(rewardDays(demoDays,demoExercise.days),demoBonus),DEMO) }, real,
+mode: real && s.mode === 'real' ? 'real' : 'demo',
+replay: { demo: replay(s.replay && s.replay.demo), real: replay(s.replay && s.replay.real) },
+train: cleanChoice(s.train), timing: cleanChoice(s.timing), field: fieldSize(s.field) };
+}
+function applyRealSync(state, payload) {
+if (!payload || payload.source !== 'wechat' || !/^[A-Za-z0-9_-]{1,64}$/.test(payload.seasonId || '') ||
+!/^[a-f0-9]{64}$/.test(payload.account || '') || !validDay(seasonDay(payload.date, payload.start)) ||
+!Number.isSafeInteger(payload.steps) || payload.steps < 0) return state;
+const same = state.real && state.real.id === payload.seasonId && state.real.start === payload.start && state.real.account === payload.account;
+const next = same ? state.real : { id: payload.seasonId, start: payload.start, account: payload.account, days: {}, bonus:{}, adCounts:{} };
+const days = mergeSync(next.days, next, payload);
+return Object.assign({}, state, {
+mode: 'real', real: Object.assign({}, next, { days, exercise:next.exercise||exerciseData(null,next), training:training(next.training,rewardDays(rewardDays(days,(next.exercise||{}).days),next.bonus),next) }),
+replay: state.replay
+});
+}
+module.exports = { mergeSync, totals, normalizeState, applyRealSync };
 },
 './skins': (module, require) => {
 module.exports = function createSkins({ ZODIAC, ATTRIBUTE_CAPS, totalAttributes, cleanAttributes, SNACKS }) {
@@ -2765,39 +2791,7 @@ module.exports={stages,center,cameraPlan,projection,raceFrame,COURSE_BOUNDS,TRAC
 './race-track': (module, require) => {
 'use strict';
 const {COURSE_BOUNDS,TRACK_SCALE}=require('./race-camera');
-const THEMES=[
-{name:'晨露草原',
-sky:['#c3dddc','#d8e6b1','#a9c27f','#8ca970'],verge:['#a6bb7d','#7f9f65','#789b65','#a2b880'],track:['#acc588','#9fb980','#b2c88d'],plant:['#587e5695','#6c965d','#dbe0a3'],bands:['#8dc351','#72ac38'],
-fence:{rail:'#e2d3a1',post:'#638453',mark:'#fff0c8',width:2.2,postWidth:4.65,postGap:1},
-hurdle:{tint:'#ba7758',stripe:'#fff0c8',leg:'#566345'},
-log:'log',hoop:['#e0655a','#e8b64f','#5aa6c8'],hoopStand:'#b98d63',
-platform:{face:'#93b96e',top:'#bcd695',edge:'#eaf2c8',post:'#8b7a5a'}},
-{name:'苔石小径',
-sky:['#cbdcd2','#d6e2bd','#a2b789','#8a9c74'],verge:['#a4b18b','#7d8f6c','#748768','#9fae8a'],track:['#a8b98c','#9aab80','#b0c192'],plant:['#5a6f5895','#86a07a','#cfd8bb'],bands:['#93bd5c','#7aa844'],
-fence:{rail:'#cfd6c6',post:'#8c978a',mark:'#eef1e6',width:5.2,postWidth:5.2,postGap:1},
-hurdle:{tint:'#9aa79a',stripe:'#e7ede0',leg:'#6f7d70'},
-log:'moss',hoop:['#6f8f5e','#7f9d69','#8fae74'],hoopStand:'#8d8f82',
-platform:{face:'#8d9b84',top:'#b2bea4',edge:'#e4e9d8',post:'#7c8778'}},
-{name:'竹林赛道',
-sky:['#cbe4cf','#d9e9ae','#a6c47c','#8fae69'],verge:['#a6c184','#7fa562','#779f5d','#a4be84'],track:['#b0ca86','#a2bd7a','#bad090'],plant:['#4f7b4c95','#79a55f','#dce9ad'],bands:['#8fc64d','#74ae33'],
-fence:{rail:'#d9cd93',post:'#89a35c',mark:'#f2ead0',width:2.4,postWidth:4.2,postGap:2},
-hurdle:{tint:'#c8bd86',stripe:'#f0e8c6',leg:'#7d9a58'},
-log:'bamboo',hoop:['#8aa85c','#9db86b','#7d9a54'],hoopStand:'#a89263',
-platform:{face:'#8ba35f',top:'#b9ce8b',edge:'#e8f0c6',post:'#a3906a'}},
-{name:'溪谷青青',
-sky:['#c9e6d8','#dcf0c2','#a9d193','#8fbf7c'],verge:['#a7c996','#82b072','#7aa96c','#a7c796'],track:['#b7d292','#a9c986','#c0d99c'],plant:['#4f7f6495','#7cb473','#e3f0bf'],bands:['#95c855','#7aae3a'],
-fence:{rail:'#f0e4c8',post:'#8a6f4f',mark:'#dcc7a4',width:2.1,postWidth:4.4,postGap:3},
-hurdle:{tint:'#a8895f',stripe:'#f4ead2',leg:'#6f8a5c'},
-log:'pool',hoop:['#5f9f6a','#74b07a','#8cc287'],hoopStand:'#9a8a6b',
-platform:{face:'#94b26b',top:'#bfd794',edge:'#eef6cc',post:'#8d7a58'}},
-{name:'果岭草坪',
-sky:['#c8dedd','#dceaea','#b6cf9f','#95b47f'],verge:['#a8bd88','#86a06c','#7d9a63','#a3b98a'],track:['#b6cc8c','#a9c180','#bfd495'],plant:['#587e5695','#6c965d','#e8f0c2'],bands:['#8cc24a','#71a932'],
-fence:{rail:'#fbfaf0',post:'#e6e3d4',mark:'#cfd2c4',width:4.6,postWidth:5.2,postGap:2},
-hurdle:{tint:'#f2efe2',stripe:'#d9614e',leg:'#c9c6b6'},
-log:'hay',hoop:['#e0655a','#e8b64f','#5aa6c8'],hoopStand:'#cfcbbc',
-platform:{face:'#93b96e',top:'#c3daa0',edge:'#f4f8e2',post:'#dcd9c8'}}
-];
-const themeFor=track=>THEMES[Number.isInteger(track)&&track>=0&&track<THEMES.length?track:0];
+const {THEMES,themeFor}=require('./race-themes');
 function paintCourse(api, scene, view, time, field, trackId) {
 const {g,rect,text,rule,draw,ellipse,polygon,runnerInk}=api;
 const {point:p,distanceAt,acrossAt,runners,obstacles,bounds,camera}=scene,{w,h}=view;
@@ -3009,6 +3003,43 @@ text(label,x,by+bh/2,close?10:8,'#fff8e4',true,'center');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 module.exports={paintCourse,THEMES,themeFor};
 },
+'./race-themes': (module, require) => {
+'use strict';
+const THEMES=[
+{name:'晨露草原',
+sky:['#c3dddc','#d8e6b1','#a9c27f','#8ca970'],verge:['#a6bb7d','#7f9f65','#789b65','#a2b880'],track:['#acc588','#9fb980','#b2c88d'],plant:['#587e5695','#6c965d','#dbe0a3'],bands:['#8dc351','#72ac38'],
+fence:{rail:'#e2d3a1',post:'#638453',mark:'#fff0c8',width:2.2,postWidth:4.65,postGap:1},
+hurdle:{tint:'#ba7758',stripe:'#fff0c8',leg:'#566345'},
+log:'log',hoop:['#e0655a','#e8b64f','#5aa6c8'],hoopStand:'#b98d63',
+platform:{face:'#93b96e',top:'#bcd695',edge:'#eaf2c8',post:'#8b7a5a'}},
+{name:'苔石小径',
+sky:['#cbdcd2','#d6e2bd','#a2b789','#8a9c74'],verge:['#a4b18b','#7d8f6c','#748768','#9fae8a'],track:['#a8b98c','#9aab80','#b0c192'],plant:['#5a6f5895','#86a07a','#cfd8bb'],bands:['#93bd5c','#7aa844'],
+fence:{rail:'#cfd6c6',post:'#8c978a',mark:'#eef1e6',width:5.2,postWidth:5.2,postGap:1},
+hurdle:{tint:'#9aa79a',stripe:'#e7ede0',leg:'#6f7d70'},
+log:'moss',hoop:['#6f8f5e','#7f9d69','#8fae74'],hoopStand:'#8d8f82',
+platform:{face:'#8d9b84',top:'#b2bea4',edge:'#e4e9d8',post:'#7c8778'}},
+{name:'竹林赛道',
+sky:['#cbe4cf','#d9e9ae','#a6c47c','#8fae69'],verge:['#a6c184','#7fa562','#779f5d','#a4be84'],track:['#b0ca86','#a2bd7a','#bad090'],plant:['#4f7b4c95','#79a55f','#dce9ad'],bands:['#8fc64d','#74ae33'],
+fence:{rail:'#d9cd93',post:'#89a35c',mark:'#f2ead0',width:2.4,postWidth:4.2,postGap:2},
+hurdle:{tint:'#c8bd86',stripe:'#f0e8c6',leg:'#7d9a58'},
+log:'bamboo',hoop:['#8aa85c','#9db86b','#7d9a54'],hoopStand:'#a89263',
+platform:{face:'#8ba35f',top:'#b9ce8b',edge:'#e8f0c6',post:'#a3906a'}},
+{name:'溪谷青青',
+sky:['#c9e6d8','#dcf0c2','#a9d193','#8fbf7c'],verge:['#a7c996','#82b072','#7aa96c','#a7c796'],track:['#b7d292','#a9c986','#c0d99c'],plant:['#4f7f6495','#7cb473','#e3f0bf'],bands:['#95c855','#7aae3a'],
+fence:{rail:'#f0e4c8',post:'#8a6f4f',mark:'#dcc7a4',width:2.1,postWidth:4.4,postGap:3},
+hurdle:{tint:'#a8895f',stripe:'#f4ead2',leg:'#6f8a5c'},
+log:'pool',hoop:['#5f9f6a','#74b07a','#8cc287'],hoopStand:'#9a8a6b',
+platform:{face:'#94b26b',top:'#bfd794',edge:'#eef6cc',post:'#8d7a58'}},
+{name:'果岭草坪',
+sky:['#c8dedd','#dceaea','#b6cf9f','#95b47f'],verge:['#a8bd88','#86a06c','#7d9a63','#a3b98a'],track:['#b6cc8c','#a9c180','#bfd495'],plant:['#587e5695','#6c965d','#e8f0c2'],bands:['#8cc24a','#71a932'],
+fence:{rail:'#fbfaf0',post:'#e6e3d4',mark:'#cfd2c4',width:4.6,postWidth:5.2,postGap:2},
+hurdle:{tint:'#f2efe2',stripe:'#d9614e',leg:'#c9c6b6'},
+log:'hay',hoop:['#e0655a','#e8b64f','#5aa6c8'],hoopStand:'#cfcbbc',
+platform:{face:'#93b96e',top:'#c3daa0',edge:'#f4f8e2',post:'#dcd9c8'}}
+];
+const themeFor=track=>THEMES[Number.isInteger(track)&&track>=0&&track<THEMES.length?track:0];
+module.exports = { THEMES, themeFor };
+},
 './race-audio': (module, require) => {
 function createRaceAudio(createContext, muted=false, output) {
 let context, lastStage=null, lastTarget, sprint=false, lastSound=-Infinity, nodes=[];
@@ -3061,76 +3092,8 @@ module.exports={createRaceAudio};
 },
 './audio': (module, require) => {
 'use strict';
-const DEFAULT_MUSIC = .4, DEFAULT_SFX = .7;
-const clamp = value => Math.max(0, Math.min(1, Number.isFinite(+value) ? +value : 0));
-const hz = midi => 440 * Math.pow(2, (midi - 69) / 12);
-const rep = (bar, times = 4) => [].concat(...Array.from({ length: times }, () => bar));
-const zeros = count => new Array(count).fill(0);
-const EB_KICK = rep([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
-const EB_SNARE = rep([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
-const EB_HAT = rep([0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0]);
-const EB_HAT_DOUBLE = rep([0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]);
-const EB_STAB = rep([0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0]);
-const EB_BASS = root => rep([0, 0, root, 0, 0, 0, root, 0, 0, 0, root, 0, 0, 0, root, 0]);
-const EB_BASS_LINE = [45, 41, 48, 43].reduce((all, root) => all.concat(EB_BASS(root)), []);
-const EB_CRASH = [1].concat(zeros(63));
-const EB_CHORDS = [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]];
-const EB_LEAD = [
-69, 72, 76, 81, 76, 72, 76, 81, 84, 81, 76, 72, 76, 81, 84, 81,
-65, 69, 72, 77, 72, 69, 72, 77, 81, 77, 72, 69, 72, 77, 81, 77,
-67, 72, 76, 79, 76, 72, 76, 79, 84, 79, 76, 72, 76, 79, 84, 79,
-67, 71, 74, 79, 74, 71, 74, 79, 83, 79, 74, 71, 74, 79, 83, 79
-];
-const TRACKS = {
-menu: {
-bpm: 104, division: 2, barSteps: 8, leadDur: .34, leadVol: .13,
-bassDur: .34, bassVol: .2, bassType: 'sine',
-hatVol: .06, snareVol: 0, kickVol: 0, padVol: .05, padDur: 1.7,
-lead: [
-72, 0, 76, 0, 79, 0, 76, 0,
-72, 0, 76, 0, 81, 0, 79, 0,
-77, 0, 76, 0, 74, 0, 72, 0,
-74, 0, 76, 0, 79, 0, 0, 0
-],
-bass: [
-60, 0, 0, 0, 72, 0, 0, 0,
-57, 0, 0, 0, 69, 0, 0, 0,
-53, 0, 0, 0, 65, 0, 0, 0,
-55, 0, 0, 0, 67, 0, 0, 0
-],
-hat: [
-0, 1, 0, 1, 0, 1, 0, 1,
-0, 1, 0, 1, 0, 1, 0, 1,
-0, 1, 0, 1, 0, 1, 0, 1,
-0, 1, 0, 1, 0, 1, 0, 1
-],
-snare: [], kick: [], crash: [], stab: [], chords: [], stabVol: 0, stabDur: 0,
-pad: [[48, 52, 55], [45, 48, 52], [41, 45, 48], [43, 47, 50]]
-},
-raceIntro: {
-bpm: 158, division: 4, barSteps: 16, shift: 0,
-leadDur: .09, leadVol: 0, bassDur: .11, bassVol: .13, bassType: 'triangle',
-hatVol: .05, snareVol: .1, kickVol: .4, stabVol: .018, stabDur: .12,
-padVol: 0, padDur: 0, octave: false,
-lead: zeros(64), bass: EB_BASS_LINE, kick: EB_KICK, snare: EB_SNARE, hat: EB_HAT,
-crash: zeros(64), stab: EB_STAB, chords: EB_CHORDS, pad: null
-},
-race: {
-bpm: 158, division: 4, barSteps: 16, shift: 0,
-leadDur: .09, leadVol: .055, bassDur: .11, bassVol: .17, bassType: 'triangle',
-hatVol: .055, snareVol: .13, kickVol: .42, stabVol: .045, stabDur: .12,
-padVol: 0, padDur: 0, octave: false,
-lead: EB_LEAD, bass: EB_BASS_LINE, kick: EB_KICK, snare: EB_SNARE, hat: EB_HAT, crash: EB_CRASH, stab: EB_STAB, chords: EB_CHORDS, pad: null
-},
-raceCharge: {
-bpm: 176, division: 4, barSteps: 16, shift: 2,
-leadDur: .085, leadVol: .07, bassDur: .1, bassVol: .19, bassType: 'triangle',
-hatVol: .06, snareVol: .15, kickVol: .46, stabVol: .06, stabDur: .1,
-padVol: 0, padDur: 0, octave: true,
-lead: EB_LEAD, bass: EB_BASS_LINE, kick: EB_KICK, snare: EB_SNARE, hat: EB_HAT_DOUBLE,
-crash: EB_CRASH, stab: EB_STAB, chords: EB_CHORDS, pad: null
-}
-};
+const { DEFAULT_MUSIC, DEFAULT_SFX, clamp, hz, TRACKS } = require('./audio-tracks');
+const { playSfx } = require('./audio-sfx');
 function createAudioEngine(createContext) {
 let ctx = null, master = null, musicBus = null, sfxBus = null, synthBus = null;
 let noiseBuffer = null, failed = false;
@@ -3328,52 +3291,7 @@ tone(t, 220, dur, 'sawtooth', .05, sfxBus, 1500);
 } catch (_) {}
 }
 function sfx(name, t) {
-switch (name) {
-case 'click':
-if (gap('click', 40)) {
-tone(t, 760, .09, 'triangle', .5, sfxBus, 900);
-tone(t + .01, 1180, .05, 'sine', .12, sfxBus);
-}
-break;
-case 'tick':
-if (gap('tick', 70)) tone(t, 1320, .04, 'sine', .22, sfxBus);
-break;
-case 'back':
-if (gap('click', 40)) tone(t, 540, .12, 'triangle', .45, sfxBus, 320);
-break;
-case 'confirm':
-tone(t, 784, .11, 'triangle', .42, sfxBus);
-tone(t + .08, 1046, .18, 'triangle', .36, sfxBus);
-break;
-case 'coin':
-tone(t, 1046, .12, 'triangle', .4, sfxBus);
-tone(t + .07, 1318, .14, 'triangle', .36, sfxBus);
-tone(t + .14, 1568, .24, 'sine', .4, sfxBus);
-break;
-case 'countdown':
-tone(t, 660, .14, 'square', .2, sfxBus);
-break;
-case 'riser':
-riser(t, 2.8);
-break;
-case 'crash':
-noise(t, 1.3, .34, 5200, 'highpass', sfxBus);
-tone(t, 1046, .5, 'triangle', .16, sfxBus);
-break;
-case 'gun':
-tone(t, 180, .22, 'sine', .7, sfxBus, 44);
-noise(t, .26, .55, 1500, 'lowpass', sfxBus);
-break;
-case 'victory': {
-const notes = [72, 76, 79, 84];
-notes.forEach((pitch, i) => tone(t + i * .12, hz(pitch), .42, 'triangle', .4, sfxBus));
-for (const pitch of [72, 76, 79, 84]) tone(t + .52, hz(pitch), 1.25, 'sine', .3, sfxBus);
-tone(t + .7, hz(96), .5, 'sine', .12, sfxBus);
-break;
-}
-default:
-break;
-}
+playSfx(String(name), t, { tone, noise, riser, gap, sfxBus });
 }
 function gap(name, ms) {
 const now = Date.now();
@@ -3414,6 +3332,134 @@ try { if (ctx.state === 'running' && typeof ctx.suspend === 'function') ctx.susp
 };
 }
 module.exports = { createAudioEngine };
+},
+'./audio-tracks': (module, require) => {
+'use strict';
+const DEFAULT_MUSIC = .4, DEFAULT_SFX = .7;
+const clamp = value => Math.max(0, Math.min(1, Number.isFinite(+value) ? +value : 0));
+const hz = midi => 440 * Math.pow(2, (midi - 69) / 12);
+const rep = (bar, times = 4) => [].concat(...Array.from({ length: times }, () => bar));
+const zeros = count => new Array(count).fill(0);
+const EB_KICK = rep([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+const EB_SNARE = rep([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
+const EB_HAT = rep([0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0]);
+const EB_HAT_DOUBLE = rep([0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]);
+const EB_STAB = rep([0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0]);
+const EB_BASS = root => rep([0, 0, root, 0, 0, 0, root, 0, 0, 0, root, 0, 0, 0, root, 0]);
+const EB_BASS_LINE = [45, 41, 48, 43].reduce((all, root) => all.concat(EB_BASS(root)), []);
+const EB_CRASH = [1].concat(zeros(63));
+const EB_CHORDS = [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]];
+const EB_LEAD = [
+69, 72, 76, 81, 76, 72, 76, 81, 84, 81, 76, 72, 76, 81, 84, 81,
+65, 69, 72, 77, 72, 69, 72, 77, 81, 77, 72, 69, 72, 77, 81, 77,
+67, 72, 76, 79, 76, 72, 76, 79, 84, 79, 76, 72, 76, 79, 84, 79,
+67, 71, 74, 79, 74, 71, 74, 79, 83, 79, 74, 71, 74, 79, 83, 79
+];
+const TRACKS = {
+menu: {
+bpm: 104, division: 2, barSteps: 8, leadDur: .34, leadVol: .13,
+bassDur: .34, bassVol: .2, bassType: 'sine',
+hatVol: .06, snareVol: 0, kickVol: 0, padVol: .05, padDur: 1.7,
+lead: [
+72, 0, 76, 0, 79, 0, 76, 0,
+72, 0, 76, 0, 81, 0, 79, 0,
+77, 0, 76, 0, 74, 0, 72, 0,
+74, 0, 76, 0, 79, 0, 0, 0
+],
+bass: [
+60, 0, 0, 0, 72, 0, 0, 0,
+57, 0, 0, 0, 69, 0, 0, 0,
+53, 0, 0, 0, 65, 0, 0, 0,
+55, 0, 0, 0, 67, 0, 0, 0
+],
+hat: [
+0, 1, 0, 1, 0, 1, 0, 1,
+0, 1, 0, 1, 0, 1, 0, 1,
+0, 1, 0, 1, 0, 1, 0, 1,
+0, 1, 0, 1, 0, 1, 0, 1
+],
+snare: [], kick: [], crash: [], stab: [], chords: [], stabVol: 0, stabDur: 0,
+pad: [[48, 52, 55], [45, 48, 52], [41, 45, 48], [43, 47, 50]]
+},
+raceIntro: {
+bpm: 158, division: 4, barSteps: 16, shift: 0,
+leadDur: .09, leadVol: 0, bassDur: .11, bassVol: .13, bassType: 'triangle',
+hatVol: .05, snareVol: .1, kickVol: .4, stabVol: .018, stabDur: .12,
+padVol: 0, padDur: 0, octave: false,
+lead: zeros(64), bass: EB_BASS_LINE, kick: EB_KICK, snare: EB_SNARE, hat: EB_HAT,
+crash: zeros(64), stab: EB_STAB, chords: EB_CHORDS, pad: null
+},
+race: {
+bpm: 158, division: 4, barSteps: 16, shift: 0,
+leadDur: .09, leadVol: .055, bassDur: .11, bassVol: .17, bassType: 'triangle',
+hatVol: .055, snareVol: .13, kickVol: .42, stabVol: .045, stabDur: .12,
+padVol: 0, padDur: 0, octave: false,
+lead: EB_LEAD, bass: EB_BASS_LINE, kick: EB_KICK, snare: EB_SNARE, hat: EB_HAT, crash: EB_CRASH, stab: EB_STAB, chords: EB_CHORDS, pad: null
+},
+raceCharge: {
+bpm: 176, division: 4, barSteps: 16, shift: 2,
+leadDur: .085, leadVol: .07, bassDur: .1, bassVol: .19, bassType: 'triangle',
+hatVol: .06, snareVol: .15, kickVol: .46, stabVol: .06, stabDur: .1,
+padVol: 0, padDur: 0, octave: true,
+lead: EB_LEAD, bass: EB_BASS_LINE, kick: EB_KICK, snare: EB_SNARE, hat: EB_HAT_DOUBLE,
+crash: EB_CRASH, stab: EB_STAB, chords: EB_CHORDS, pad: null
+}
+};
+module.exports = { DEFAULT_MUSIC, DEFAULT_SFX, clamp, hz, TRACKS };
+},
+'./audio-sfx': (module, require) => {
+'use strict';
+const hz = require('./audio-tracks').hz;
+function playSfx(name, t, kit) {
+const { tone, noise, riser, gap } = kit;
+switch (name) {
+case 'click':
+if (gap('click', 40)) {
+tone(t, 760, .09, 'triangle', .5, kit.sfxBus, 900);
+tone(t + .01, 1180, .05, 'sine', .12, kit.sfxBus);
+}
+break;
+case 'tick':
+if (gap('tick', 70)) tone(t, 1320, .04, 'sine', .22, kit.sfxBus);
+break;
+case 'back':
+if (gap('click', 40)) tone(t, 540, .12, 'triangle', .45, kit.sfxBus, 320);
+break;
+case 'confirm':
+tone(t, 784, .11, 'triangle', .42, kit.sfxBus);
+tone(t + .08, 1046, .18, 'triangle', .36, kit.sfxBus);
+break;
+case 'coin':
+tone(t, 1046, .12, 'triangle', .4, kit.sfxBus);
+tone(t + .07, 1318, .14, 'triangle', .36, kit.sfxBus);
+tone(t + .14, 1568, .24, 'sine', .4, kit.sfxBus);
+break;
+case 'countdown':
+tone(t, 660, .14, 'square', .2, kit.sfxBus);
+break;
+case 'riser':
+riser(t, 2.8);
+break;
+case 'crash':
+noise(t, 1.3, .34, 5200, 'highpass', kit.sfxBus);
+tone(t, 1046, .5, 'triangle', .16, kit.sfxBus);
+break;
+case 'gun':
+tone(t, 180, .22, 'sine', .7, kit.sfxBus, 44);
+noise(t, .26, .55, 1500, 'lowpass', kit.sfxBus);
+break;
+case 'victory': {
+const notes = [72, 76, 79, 84];
+notes.forEach((pitch, i) => tone(t + i * .12, hz(pitch), .42, 'triangle', .4, kit.sfxBus));
+for (const pitch of [72, 76, 79, 84]) tone(t + .52, hz(pitch), 1.25, 'sine', .3, kit.sfxBus);
+tone(t + .7, hz(96), .5, 'sine', .12, kit.sfxBus);
+break;
+}
+default:
+break;
+}
+}
+module.exports = { playSfx };
 },
 './race-dialogue': (module, require) => {
 'use strict';
@@ -3596,6 +3642,106 @@ return `整体落后冠军 ${Math.max(0.01, review.gap / 1000).toFixed(2)} 秒�
 }
 module.exports = { DAY, TRACKS, PHASES, GROUPS, dateMs, shift, weekStart, weekInfo, trackIndex, fieldState, groupFor, weeklySteps, statusAt, countdown, roomCode, reviewOf, suggestionOf };
 },
+'./week-store': (module, require) => {
+const C = require('./core');
+const E = require('./week-event');
+const BOTS = require('./week-bots');
+const { trackPreview } = require('./ui-kit');
+const weekStoreKey = ctx => 'zodiac-week-event-v1:' + (ctx.simulationHome ? 'sim' : 'formal') + ':' + ctx.state.mode;
+const validWeekStore = value => !!value && typeof value === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(value.week || '');
+function loadWeekStore(ctx, info) {
+const key = weekStoreKey(ctx);
+const { wx } = ctx;
+if (ctx.weekCache.key !== key) {
+let raw = null;
+try { raw = wx.getStorageSync(key); } catch (_) {}
+ctx.weekCache = { key, data: validWeekStore(raw) ? raw : { week: info ? info.key : '', ready: null, result: null, friend: null } };
+}
+if (info && ctx.weekCache.data.week !== info.key) ctx.weekCache.data = { week: info.key, ready: null, result: null, friend: null };
+return ctx.weekCache.data;
+}
+function saveWeekStore(ctx) {
+try { ctx.wx.setStorageSync(ctx.weekCache.key, ctx.weekCache.data); ctx.weekNote = ''; }
+catch (_) { ctx.weekNote = '本机存储不可用，赛事准备只保留在本次会话。'; }
+}
+function eventInfo(ctx, now = Date.now()) {
+const info = E.weekInfo(C.bjDay(now));
+if (!info) return null;
+const store = loadWeekStore(ctx, info);
+if (store.ready && store.ready.week !== info.key) store.ready = null;
+if (store.result && store.result.week !== info.key) store.result = null;
+if (store.friend && store.friend.week !== info.key) store.friend = null;
+const steps = E.weeklySteps(ctx.active().days || {}, info.key);
+return { info, store, steps, group: E.groupFor(steps), track: E.trackIndex(info.key), field: E.fieldState(info.key), status: ctx.simulationHome ? 'sim' : E.statusAt(now, info.raceAt) };
+}
+const snapshotFor = (ctx, track) => ({ ...C.standardSnapshot({ animal: ctx.state.animal, mode: ctx.state.mode, total: 0, noQi: true, train: ctx.state.train, timing: ctx.state.timing, color: ctx.state.color, attributes: C.trainWithSkin(ctx.state, ctx.currentTraining().attributes), skills: ctx.state.skills, laneSeed: Math.floor(Math.random() * 4294967296) }), track: Number.isInteger(track) ? track : (trackPreview ?? 0) });
+function openEventPrep(ctx) { ctx.raceMode = 'event'; ctx.result = null; ctx.scroll = 0; ctx.go('race'); }
+function startEventRace(ctx) {
+const ev = eventInfo(ctx);
+if (!ev) return;
+if (!ev.store.ready) { openEventPrep(ctx); return; }
+ctx.startRace(ev.store.ready.snapshot, false, 'event');
+}
+function lockEventEntry(ctx) {
+const ev = eventInfo(ctx);
+if (!ev || ev.status === 'closed') return;
+ctx.weekCache.data.ready = { week: ev.info.key, track: ev.track, at: Date.now(), snapshot: snapshotFor(ctx, ev.track) };
+saveWeekStore(ctx);
+ctx.sound.play('confirm');
+ctx.go('event');
+}
+function startFriendRace(ctx) {
+const ev = eventInfo(ctx);
+if (!ev || !ev.store.friend) return;
+ctx.weekNote = '';
+ctx.startRace(snapshotFor(ctx, ev.track), false, 'friend');
+}
+function createFriendRoom(ctx) {
+const ev = eventInfo(ctx);
+if (!ev) return;
+const seats = [{ name: '你', animal: ctx.state.animal }, ...BOTS.mates(ev.info.key, E.GROUPS.indexOf(ev.group), 11)];
+ctx.weekCache.data.friend = { week: ev.info.key, code: E.roomCode(Date.now()), at: Date.now() + 10 * 60000, seats, result: null };
+saveWeekStore(ctx);
+ctx.sound.play('confirm');
+}
+function recordEventResult(ctx) {
+const info = E.weekInfo(C.bjDay(Date.now()));
+if (!info) return;
+const store = loadWeekStore(ctx, info);
+const review = E.reviewOf(ctx.result, ctx.cues);
+if (!review) return;
+const first = !(store.result && store.result.week === info.key);
+const best = first ? review.rank : Math.min(store.result.best || 99, review.rank);
+const ev = eventInfo(ctx);
+const board = ev ? BOTS.roster(ev.info.key, E.GROUPS.indexOf(ev.group), review.ms) : null;
+store.result = { ...review, week: info.key, at: Date.now(), track: ctx.result.snapshot.track, best, groupRank: board ? board.myRank : review.rank, groupSize: board ? board.size : 0 };
+saveWeekStore(ctx);
+if (first) grantEventReward(ctx);
+}
+function grantEventReward(ctx) {
+const { state, simulation, simulationHome, persist } = ctx;
+if (simulationHome) {
+simulation.training = { ...simulation.training, points: Math.min(100000, (simulation.training.points || 0) + 1) };
+} else {
+const bucket = state[state.mode];
+bucket.training = { ...bucket.training, points: Math.min(100000, (bucket.training.points || 0) + 1) };
+}
+const snack = C.SNACKS[Math.floor(Math.random() * C.SNACKS.length)];
+state.snacks = { ...state.snacks, [snack]: Math.min(1000000, (state.snacks[snack] || 0) + 1) };
+persist();
+ctx.weekNote = `完赛奖励已发放：训练点 +1 · ${snack} ×1`;
+}
+function recordFriendResult(ctx) {
+const info = E.weekInfo(C.bjDay(Date.now()));
+if (!info) return;
+const store = loadWeekStore(ctx, info);
+const review = E.reviewOf(ctx.result, ctx.cues);
+if (!review || !store.friend) return;
+store.friend.result = { rank: review.rank, ms: review.ms, at: Date.now() };
+saveWeekStore(ctx);
+}
+module.exports = { loadWeekStore, saveWeekStore, eventInfo, snapshotFor, openEventPrep, startEventRace, lockEventEntry, startFriendRace, createFriendRoom, recordEventResult, recordFriendResult };
+},
 './week-bots': (module, require) => {
 const ANIMALS = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
 const PREFIX = ['云间', '小林', '阿七', '橘子', '慢慢', '北岸', '夜跑', '山风', '小满', '知了', '一只', '甜筒', '青柠', '大橘', '小鹿', '回路', '半糖', '南风', '白露', '远山', '早八', '晚风', '麦子', '海盐', '栗子', '土豆', '麻薯', '三花', '元气', '软糖', '拾光', '小葵', '阿呆', '跑跑', '咕咕', '咚咚', '小可', '米粒', '灰灰', '阿飞', '小鱼', '木木', '可乐', '雪碧', '布丁', '芝麻', '小星', '阿橙', '一川', '小野'];
@@ -3675,6 +3821,7 @@ module.exports = { ANIMALS, roster, mates, feed };
 const eyes = require('./eyes');
 const { palette, tintPixels, eyelids } = require('./coats');
 const { ZODIAC, normalizeColor } = require('./core');
+const { idleFeet, idleLift, idlePeriod, footPath, fillIdleBand } = require('./art-feet');
 const IDS = ['rat','ox','tiger','rabbit','dragon','snake','horse','goat','monkey','rooster','dog','pig'];
 function polygon(ctx, points, color) {
 ctx.beginPath();ctx.moveTo(...points[0]);points.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();ctx.fillStyle=color;ctx.fill();
@@ -3684,54 +3831,6 @@ ctx.beginPath();ctx.ellipse(x,y,w,h,angle,0,2*Math.PI);ctx.fillStyle=color;ctx.f
 }
 function diamond(ctx,x,y,size,col) { polygon(ctx, [[x,y-size],[x+.65*size,y],[x,y+size],[x-.65*size,y]],col); }
 const smooth=(a,b,x)=>{const p=Math.max(0,Math.min(1,(x-a)/(b-a)));return p*p*(3-2*p);};
-const ratFeet=[[[67,201],[109,201],[110,242],[67,242]],[[109,213],[141,213],[141,237],[109,237]],[[140,201],[180,201],[180,242],[140,242]],[[181,211],[220,211],[220,237],[181,237]]];
-const oxFeet=[[[53,238],[87,238],[87,278],[53,278]],[[119,250],[146,250],[146,278],[119,278]],[[156,238],[192,238],[192,278],[156,278]],[[198,246],[231,246],[231,278],[198,278]]];
-const tigerFeet=[[[50,198],[91,198],[91,239],[50,239]],[[91,211],[121,211],[121,239],[91,239]],[[123,201],[168,201],[168,239],[123,239]],[[169,207],[208,207],[208,239],[169,239]]];
-const rabbitFeet=[[[78,250],[117,250],[117,292],[78,292]],[[117,263],[150,263],[150,292],[117,292]],[[151,250],[193,250],[193,292],[151,292]],[[194,260],[231,260],[231,292],[194,292]]];
-const dragonFeet=[[[74,260],[115,260],[115,305],[74,305]],[[115,275],[153,275],[153,300],[115,300]],[[153,260],[194,260],[194,305],[153,305]],[[195,274],[234,274],[234,300],[195,300]]];
-const horseFeet=[[[79,222],[119,222],[119,266],[79,266]],[[119,237],[153,237],[153,261],[119,261]],[[154,224],[195,224],[195,266],[154,266]],[[198,234],[238,234],[238,264],[198,264]]];
-const goatFeet=[[[68,231],[104,231],[104,266],[68,266]],[[104,241],[140,241],[140,264],[104,264]],[[151,231],[190,231],[190,266],[151,266]],[[191,235],[227,235],[227,264],[191,264]]];
-const monkeyFeet=[[[62,216],[104,216],[104,259],[62,259]],[[138,216],[181,216],[181,259],[138,259]],[[187,222],[222,222],[222,254],[187,254]]];
-const roosterFeet=[[[103,259],[148,259],[148,303],[103,303]],[[148,271],[180,271],[180,299],[148,299]],[[181,259],[223,259],[223,303],[181,303]],[[223,270],[254,270],[254,299],[223,299]]];
-const dogFeet=[[[59,238],[101,238],[101,284],[59,284]],[[101,252],[139,252],[139,281],[101,281]],[[139,238],[183,238],[183,284],[139,284]],[[183,252],[220,252],[220,281],[183,281]]];
-const pigFeet=[[[67,207],[114,207],[114,254],[67,254]],[[114,226],[157,226],[157,251],[114,251]],[[157,207],[205,207],[205,254],[157,254]],[[205,220],[242,220],[242,251],[205,251]]];
-const idleFeet=new Map([
-['鼠',{size:[330,242],feet:ratFeet}],
-['牛',{size:[332,278],feet:oxFeet}],
-['虎',{size:[322,239],feet:tigerFeet}],
-['兔',{size:[313,292],feet:rabbitFeet}],
-['龙',{size:[388,305],feet:dragonFeet}],
-['马',{size:[351,266],feet:horseFeet}],
-['羊',{size:[326,266],feet:goatFeet}],
-['猴',{size:[335,259],feet:monkeyFeet}],
-['鸡',{size:[328,303],feet:roosterFeet}],
-['狗',{size:[335,284],feet:dogFeet}],
-['猪',{size:[332,254],feet:pigFeet}]
-]);
-const idleLift=4.8, idlePeriod=1800, idleFill=7;
-function footPath(ctx,points,reverse=false) {
-const path=reverse?points.slice().reverse():points;
-ctx.moveTo(...path[0]);path.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();
-}
-function fillIdleBand(pixels,w,h,feet) {
-const alpha=(x,y)=>pixels[(y*w+x)*4+3];
-for(const points of feet) {
-const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
-const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys);
-for(let x=left;x<right;x++) {
-let sy=-1;
-for(let k=1;k<=4&&top-k>=0;k++) if(alpha(x,top-k)>8) {sy=top-k;break;}
-if(sy<0)continue;
-const i=(sy*w+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2],a=pixels[i+3];
-for(let k=0;k<idleFill;k++) {
-const y=top+k;if(y>=h)break;
-const j=(y*w+x)*4;
-pixels[j]=r;pixels[j+1]=g;pixels[j+2]=b;pixels[j+3]=a;
-}
-}
-}
-return pixels;
-}
 function makeRoster({ makeImage, makeBuffer, embedded }) {
 const entries=IDS.map(id=>{
 const node={id,state:'loading'};
@@ -3866,6 +3965,57 @@ if(t!==null) animateEyes(ctx,ZODIAC.indexOf(animal),animal,coat,t,-w/2,floor-h,r
 ctx.restore();
 }
 module.exports = { sprite, ellipse, diamond, polygon, palette, makeRoster, IDS, tintPixels, eyePose, fillIdleBand, idleFeet };
+},
+'./art-feet': (module, require) => {
+const ratFeet=[[[67,201],[109,201],[110,242],[67,242]],[[109,213],[141,213],[141,237],[109,237]],[[140,201],[180,201],[180,242],[140,242]],[[181,211],[220,211],[220,237],[181,237]]];
+const oxFeet=[[[53,238],[87,238],[87,278],[53,278]],[[119,250],[146,250],[146,278],[119,278]],[[156,238],[192,238],[192,278],[156,278]],[[198,246],[231,246],[231,278],[198,278]]];
+const tigerFeet=[[[50,198],[91,198],[91,239],[50,239]],[[91,211],[121,211],[121,239],[91,239]],[[123,201],[168,201],[168,239],[123,239]],[[169,207],[208,207],[208,239],[169,239]]];
+const rabbitFeet=[[[78,250],[117,250],[117,292],[78,292]],[[117,263],[150,263],[150,292],[117,292]],[[151,250],[193,250],[193,292],[151,292]],[[194,260],[231,260],[231,292],[194,292]]];
+const dragonFeet=[[[74,260],[115,260],[115,305],[74,305]],[[115,275],[153,275],[153,300],[115,300]],[[153,260],[194,260],[194,305],[153,305]],[[195,274],[234,274],[234,300],[195,300]]];
+const horseFeet=[[[79,222],[119,222],[119,266],[79,266]],[[119,237],[153,237],[153,261],[119,261]],[[154,224],[195,224],[195,266],[154,266]],[[198,234],[238,234],[238,264],[198,264]]];
+const goatFeet=[[[68,231],[104,231],[104,266],[68,266]],[[104,241],[140,241],[140,264],[104,264]],[[151,231],[190,231],[190,266],[151,266]],[[191,235],[227,235],[227,264],[191,264]]];
+const monkeyFeet=[[[62,216],[104,216],[104,259],[62,259]],[[138,216],[181,216],[181,259],[138,259]],[[187,222],[222,222],[222,254],[187,254]]];
+const roosterFeet=[[[103,259],[148,259],[148,303],[103,303]],[[148,271],[180,271],[180,299],[148,299]],[[181,259],[223,259],[223,303],[181,303]],[[223,270],[254,270],[254,299],[223,299]]];
+const dogFeet=[[[59,238],[101,238],[101,284],[59,284]],[[101,252],[139,252],[139,281],[101,281]],[[139,238],[183,238],[183,284],[139,284]],[[183,252],[220,252],[220,281],[183,281]]];
+const pigFeet=[[[67,207],[114,207],[114,254],[67,254]],[[114,226],[157,226],[157,251],[114,251]],[[157,207],[205,207],[205,254],[157,254]],[[205,220],[242,220],[242,251],[205,251]]];
+const idleFeet=new Map([
+['鼠',{size:[330,242],feet:ratFeet}],
+['牛',{size:[332,278],feet:oxFeet}],
+['虎',{size:[322,239],feet:tigerFeet}],
+['兔',{size:[313,292],feet:rabbitFeet}],
+['龙',{size:[388,305],feet:dragonFeet}],
+['马',{size:[351,266],feet:horseFeet}],
+['羊',{size:[326,266],feet:goatFeet}],
+['猴',{size:[335,259],feet:monkeyFeet}],
+['鸡',{size:[328,303],feet:roosterFeet}],
+['狗',{size:[335,284],feet:dogFeet}],
+['猪',{size:[332,254],feet:pigFeet}]
+]);
+const idleLift=4.8, idlePeriod=1800, idleFill=7;
+function footPath(ctx,points,reverse=false) {
+const path=reverse?points.slice().reverse():points;
+ctx.moveTo(...path[0]);path.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();
+}
+function fillIdleBand(pixels,w,h,feet) {
+const alpha=(x,y)=>pixels[(y*w+x)*4+3];
+for(const points of feet) {
+const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys);
+for(let x=left;x<right;x++) {
+let sy=-1;
+for(let k=1;k<=4&&top-k>=0;k++) if(alpha(x,top-k)>8) {sy=top-k;break;}
+if(sy<0)continue;
+const i=(sy*w+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2],a=pixels[i+3];
+for(let k=0;k<idleFill;k++) {
+const y=top+k;if(y>=h)break;
+const j=(y*w+x)*4;
+pixels[j]=r;pixels[j+1]=g;pixels[j+2]=b;pixels[j+3]=a;
+}
+}
+}
+return pixels;
+}
+module.exports = { idleFeet, idleLift, idlePeriod, footPath, fillIdleBand };
 },
 './coats': (module, require) => {
 const { ZODIAC, normalizeColor } = require('./core');

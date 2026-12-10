@@ -90,29 +90,67 @@ const app=mount({canvas,wx,roster,...size(),stepEndpoint:'',
   storageNotice:()=>storage?'':'本次进度不会写入磁盘，关闭后将丢失。',raf:fn=>requestAnimationFrame(fn)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden && wx.hideCallback) wx.hideCallback();});
 window.addEventListener('resize',()=>app.resize(size()));
-let pointerId;
+let pointerId, pointerAt = 0, pointerEnded = false;
 function point(ev) {
   const rect = canvas.getBoundingClientRect();
   return [ev.clientX - rect.left, ev.clientY - rect.top];
 }
-canvas.addEventListener('pointerdown', ev => {
-  if (pointerId != null || ev.button !== 0) return;
-  pointerId = ev.pointerId;
-  // 个别环境（含自动化合成事件）不支持指针捕获，失败不能阻断后续点击
-  try { canvas.setPointerCapture(pointerId); } catch (_) {}
-  app.touchStart(...point(ev));
-});
-canvas.addEventListener('pointermove', ev => { if (ev.pointerId === pointerId) app.touchMove(...point(ev)); });
-canvas.addEventListener('pointerup', ev => {
-  if (ev.pointerId !== pointerId) return;
-  pointerId = undefined;
-  app.touchEnd(...point(ev));
-});
-canvas.addEventListener('pointercancel', ev => {
-  if (ev.pointerId !== pointerId) return;
-  pointerId = undefined;
-  app.touchCancel();
-});
+function release() { pointerId = undefined; pointerAt = 0; }
+function cancelGesture() { if (!pointerEnded) { pointerEnded = true; app.touchCancel(); } }
+// Pointer Events 缺失的环境（部分微信/安卓 WebView）退回 touch 事件，否则整屏无法点击
+if (window.PointerEvent) {
+  canvas.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    // 上一次的 pointerup 丢失时（手指移出画布、系统手势打断）必须能重新开始，否则整屏卡死
+    if (pointerId != null && Date.now() - pointerAt > 350) { release(); cancelGesture(); }
+    if (pointerId != null) return;
+    pointerId = ev.pointerId; pointerAt = Date.now(); pointerEnded = false;
+    // 个别环境（含自动化合成事件）不支持指针捕获，失败不能阻断后续点击
+    try { canvas.setPointerCapture(pointerId); } catch (_) {}
+    app.touchStart(...point(ev));
+  });
+  canvas.addEventListener('pointermove', ev => { if (ev.pointerId === pointerId) app.touchMove(...point(ev)); });
+  canvas.addEventListener('pointerup', ev => {
+    if (ev.pointerId !== pointerId) return;
+    release(); pointerEnded = true;
+    app.touchEnd(...point(ev));
+  });
+  canvas.addEventListener('pointercancel', ev => {
+    if (ev.pointerId !== pointerId) return;
+    release(); cancelGesture();
+  });
+  // 兜底：pointerup/cancel 没有落回画布时，在 window 上收尾，避免指针状态悬空
+  const rescue = ev => {
+    if (pointerId == null || ev.pointerId !== pointerId) return;
+    release();
+    if (ev.type === 'pointerup') { pointerEnded = true; app.touchEnd(...point(ev)); }
+    else cancelGesture();
+  };
+  window.addEventListener('pointerup', rescue);
+  window.addEventListener('pointercancel', rescue);
+  window.addEventListener('blur', () => { if (pointerId != null) { release(); cancelGesture(); } });
+} else {
+  const touchPoint = ev => {
+    const rect = canvas.getBoundingClientRect();
+    const t = ev.changedTouches && ev.changedTouches[0];
+    return t ? [t.clientX - rect.left, t.clientY - rect.top] : [0, 0];
+  };
+  canvas.addEventListener('touchstart', ev => {
+    if (pointerId != null) return;
+    pointerId = ev.changedTouches[0] ? ev.changedTouches[0].identifier : 'touch';
+    pointerAt = Date.now(); pointerEnded = false;
+    app.touchStart(...touchPoint(ev));
+    ev.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener('touchmove', ev => { if (pointerId != null) app.touchMove(...touchPoint(ev)); }, { passive: true });
+  canvas.addEventListener('touchend', ev => {
+    if (pointerId == null) return;
+    release(); pointerEnded = true;
+    app.touchEnd(...touchPoint(ev));
+    ev.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener('touchcancel', () => { if (pointerId != null) { release(); cancelGesture(); } });
+}
 canvas.addEventListener('wheel', ev => {
   ev.preventDefault();
   app.scrollBy(ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? canvas.clientHeight : 1), ...point(ev));
