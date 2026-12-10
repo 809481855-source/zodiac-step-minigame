@@ -601,13 +601,14 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     titleParts.forEach(([t,s],i)=>{ g.font='bold '+s+'px '+fontFamily; g.fillText(t,titleX,titleBase); titleX+=titleWidths[i]; });
     g.textBaseline='middle';
     const buttonY=Math.min(H-84,Math.max(H*0.72,titleY+230));
-    // 登录页：5 个生肖改为规则金字塔（2 / 1 / 2），水平与垂直间距均匀
-    const bandTop=titleY+52, bandBottom=buttonY-44, rowGap=(bandBottom-bandTop)/3;
-    const size=Math.max(38,Math.min(68,W*0.175,rowGap*.86)), colGap=Math.min(168,W*.46);
-    const rows=[bandTop+rowGap*.5,bandTop+rowGap*1.5,bandTop+rowGap*2.5];
-    const slots=[[-0.5,0],[0.5,0],[0,1],[-0.5,2],[0.5,2]];
-    introAnimals.forEach((animal,i)=>{
-      const [col,row]=slots[i], item={ animal, x:195+col*colGap, y:rows[row], size };
+    const size=Math.max(42,Math.min(68,W*0.175));
+    const bandTop=titleY+55, bandBottom=buttonY-40, half=Math.max(size*.5+40,(bandBottom-bandTop)/2);
+    const radius=Math.max(52,Math.min(112,W*0.29,half-size*.5)), cy=(bandTop+bandBottom)/2;
+    introAnimals.map((animal,i) => {
+      const angle=-now/900+i*Math.PI*2/5;
+      const hop=Math.abs(Math.sin(now/130+i*2.1));
+      return { animal, x:195+Math.cos(angle)*radius, y:cy+Math.sin(angle)*radius-hop*10, size:size-hop*4 };
+    }).sort((a,b)=>a.y-b.y).forEach(item => {
       ellipse(g,item.x,item.y+item.size*.42,item.size*.2,item.size*.06,'#5c45280f');
       draw(item.x,item.y,item.size,item.animal,now,'original');
     });
