@@ -6,12 +6,13 @@
 // 注意：根目录的 game.js 是微信小游戏入口，不能覆盖。
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, '\u53cc\u51fb\u8bd5\u73a9.html');
 const pagesOutput = path.join(root, 'index.html');
 const pagesScript = path.join(root, 'web', 'game.js');
 const readSource = name => fs.readFileSync(path.join(root, name), 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trimEnd();
-const modules = ['ui', 'core', 'skins', 'simulation', 'race-motion', 'race-camera', 'race-track', 'race-audio', 'audio', 'race-dialogue', 'week-event', 'week-bots', 'art', 'coats', 'eyes', 'new-years', 'werun', 'competition', 'sports-art'];
+const modules = ['ui', 'ui-kit', 'ui-home', 'ui-onboarding', 'ui-event', 'ui-race', 'ui-overlays', 'ui-skin', 'ui-exercise', 'ui-growth', 'telemetry', 'core', 'skins', 'simulation', 'race-motion', 'race-camera', 'race-track', 'race-audio', 'audio', 'race-dialogue', 'week-event', 'week-bots', 'art', 'coats', 'eyes', 'new-years', 'werun', 'competition', 'sports-art'];
 const zodiacIds = () => require('../src/art').IDS;
 // 线上资源优先用 WebP（约为 PNG 的 1/5），缺图时回退 PNG。
 const assetUrl = (dir, id) => {
@@ -20,9 +21,19 @@ const assetUrl = (dir, id) => {
 };
 // 离线版必须逐字节内联原始 PNG：网页版和原生版共用同一份美术。
 const pngDataUrl = (dir, id) => 'data:image/png;base64,' + fs.readFileSync(path.join(root, dir, id + '.png')).toString('base64');
+// 保守压缩：只去掉整行注释、行首缩进和空行，不改字符串、模板与正则；换行保留，避免 ASI 变化。
+const minify = code => code.split('\n').filter(line => {
+  const trimmed = line.trim();
+  return trimmed && !trimmed.startsWith('//');
+}).map(line => line.replace(/^\s+/, '')).join('\n');
+const minifyChecked = code => {
+  const compact = minify(code);
+  new vm.Script(compact); // 压缩后仍须是合法脚本，否则构建直接失败
+  return compact;
+};
 function bundle(assets) {
   const factories = modules.map(name => `  './${name}': (module, require) => {\n${readSource('src/' + name + '.js')}\n  },`).join('\n');
-  return `(() => {
+  return minifyChecked(`(() => {
 'use strict';
 const factories = {
 ${factories}
@@ -53,7 +64,7 @@ try {
   if (boot) boot.remove();
   console.error(error);
 }
-})();`;
+})();`);
 }
 function fill(template, marker, value, label) {
   if (template.split(marker).length !== 2) throw new Error('Expected one ' + label + '.');
