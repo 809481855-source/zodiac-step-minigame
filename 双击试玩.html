@@ -60,6 +60,7 @@ const fmtClock = ms => {
 };
 const num = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const snackIcons=['🥕','🍎','🍌','🎃','🍐','🍊','🍓','🍠','🧊','🍰','🥣','🍱','🍪','🌿'];
+const sportIcons={篮球:'🏀',羽毛球:'🏸',足球:'⚽',乒乓球:'🏓',游泳:'🏊',跑步:'🏃',快走:'🚶',骑行:'🚴',跳绳:'🪢',瑜伽:'🧘',健身操:'🤸',力量训练:'🏋️',爬山:'⛰️',网球:'🎾',排球:'🏐',舞蹈:'💃',滑冰:'⛸️',徒步:'🥾'};
 const feedDuration=4500, feedBubbleStart=750;
 const trackPreview=(()=>{try{const m=/[?&]track=(\d+)/.exec((globalThis.location&&globalThis.location.search)||'');return m?Math.min(4,Math.max(0,Number(m[1]))):null;}catch(_){return null;}})();
 /* ===== 开发者模式（上线前删除） =====
@@ -988,26 +989,31 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   function overlay() {
     hits=[];
     if(modal==='sports') {
+      const top=104, end=Math.max(top,H-80), cardW=164, cardH=192, gap=14, x0=24, colStep=cardW+gap, rowStep=cardH+gap;
+      const tips=['团队对抗，练习协调与投篮','挥拍击球，锻炼反应与步伐','传球跑动，培养配合与耐力','小球对打，练手眼协调','水中运动，活动全身肌群','循序渐进，锻炼心肺耐力','保持舒适步速，适合日常活动','骑行锻炼腿部，注意交通安全','节奏跳跃，锻炼协调与耐力','配合呼吸，练习柔韧与平衡','跟随节奏，活动全身','量力负重，注意动作规范','选择适合路线，注意防滑','挥拍跑动，锻炼协调与反应','传垫配合，锻炼反应与弹跳','跟随音乐，练习节奏与协调','佩戴护具，注意平衡与安全','根据体力选择路线并备水'];
       rect(0,0,W,H,0,B.bg);
-      text('选择运动项目',20,32,FS.sheet,B.light,true);
-      button('返回',296,12,74,BTN.md,()=>show('exercise'),'subtle');
-      const start=70, end=Math.max(start,H-80), row=78;
-      g.save();clip(start,end-start);g.translate(0,-modalScroll);
+      g.save();g.globalAlpha=.5;ellipse(g,348,4,72,72,B.blush);g.restore();
+      text('选择运动项目',24,58,27,B.light,true);
+      text('选好项目后设置时长，打卡可领点心与属性',24,86,FS.sub,B.dim);
+      button('返回',288,22,78,BTN.md,()=>show('exercise'),'subtle');
+      g.save();clip(top,end-top);g.translate(0,-modalScroll);
       hitOffset=modalScroll;hitLimit=end;
       C.SPORTS.forEach((sport,i)=>{
-        const yy=start+i*row;
-        rect(20,yy+3,350,70,R.md,exerciseDraft===sport?B.blush:B.panel,B.line);
-        text(sport,36,yy+26,FS.h3,B.light,true);
-        const tips=['团队对抗，练习协调与投篮','挥拍击球，锻炼反应与步伐','传球跑动，培养配合与耐力','小球对打，锻炼反应和手眼协调','水中运动，活动全身肌群','循序渐进，锻炼心肺耐力','保持舒适步速，适合日常活动','骑行锻炼腿部，注意交通安全','节奏跳跃，锻炼协调与耐力','配合呼吸，练习柔韧与平衡','跟随节奏，活动全身','量力负重，注意动作规范','选择适合路线，注意防滑','挥拍跑动，锻炼协调与反应','传垫配合，锻炼反应与弹跳','跟随音乐，练习节奏与协调','佩戴护具，注意平衡与安全','根据体力选择路线并备水'];
-        text(tips[i],36,yy+48,FS.cap,B.dim);
-        rect(330,yy+25,20,20,6,exerciseDraft===sport?B.pink:null,exerciseDraft===sport?B.pink:B.faint);
-        if(exerciseDraft===sport) text('✓',340,yy+35,FS.body,'#fff',true,'center');
-        const first=Math.max(start,yy+3-modalScroll), last=Math.min(end,yy+73-modalScroll);
-        if(first<last) hits.push({x:20,y:first,w:350,h:last-first,click:()=>{exerciseDraft=sport;}});
+        const x=x0+(i%2)*colStep, yy=top+Math.floor(i/2)*rowStep;
+        const sel=exerciseDraft===sport;
+        rect(x,yy,cardW,cardH,R.lg,sel?'#fffdf6':B.panel,sel?B.pink:B.line);
+        if(sel) rect(x+2,yy+2,cardW-4,cardH-4,R.lg-2,'#fffdf6',B.blush);
+        text(sport,x+14,yy+30,FS.h3,sel?B.pink:B.light,true);
+        wrap(tips[i],x+14,yy+52,cardW-28,16,B.dim,FS.cap);
+        text(sportIcons[sport]||'🏅',x+cardW/2,yy+118,44,B.light,false,'center');
+        rect(x+14,yy+cardH-38,60,26,13,sel?B.pink:'#f5ecdc');
+        text(sel?'已选':'选择',x+44,yy+cardH-25,FS.cap,sel?'#fff':B.dim,true,'center');
+        const first=Math.max(top,yy-modalScroll), last=Math.min(end,yy+cardH-modalScroll);
+        if(first<last) hits.push({x,y:first,w:cardW,h:last-first,click:()=>{exerciseDraft=sport;}});
       });
       g.restore();hitOffset=0;hitLimit=H;
       rect(0,end,W,H-end,0,B.bg);
-      button('选定',20,end+14,350,BTN.lg,exerciseDraft?()=>{exerciseSport=exerciseDraft;exerciseMessage='';show('exercise');}:null,exerciseDraft?'primary':'disabled');
+      button('选定',24,end+14,342,BTN.lg,exerciseDraft?()=>{exerciseSport=exerciseDraft;exerciseMessage='';show('exercise');}:null,exerciseDraft?'primary':'disabled');
       return;
     }
     if(modal!=='exercise') rect(0,0,W,H,0,'#3b31263d');
@@ -1312,7 +1318,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     return state.replay[state.mode]?95+227+C.fieldSize(state.replay[state.mode].field)*27:332;
   }
   function setScroll(next) {
-    if(modal==='sports') modalScroll=Math.max(0,Math.min(next,Math.max(0,C.SPORTS.length*78-Math.max(0,H-150))));
+    if(modal==='sports') modalScroll=Math.max(0,Math.min(next,Math.max(0,Math.ceil(C.SPORTS.length/2)*206-14-Math.max(0,(H-80)-104))));
     else if(modal) modalScroll=Math.max(0,Math.min(next,Math.max(0,modalHeight()+24-H)));
     else scroll=Math.max(0,Math.min(next,Math.max(0,contentHeight()-Math.max(0,H-(fullPage()?0:NAV)))));
   }
