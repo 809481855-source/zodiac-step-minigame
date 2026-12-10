@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fbf6ef">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; font-src 'self' data:; script-src 'self'; style-src 'unsafe-inline'">
+<title>十二生肖 · 十五日竞速</title>
+<style>
+/* INLINE_FONT */
+</style>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #e2e2e2; color: #3b3125; font: 13px system-ui,sans-serif; min-height: 100dvh; display: grid; place-items: center }
+  main { width: 100%; max-width: 100% }
+  canvas { display: block; width: 100%; height: 100dvh; touch-action: none; background: #fbf6ef }
+  @media (hover: hover) and (pointer: fine) { main { width: min(100%, 460px) } canvas { height: min(100dvh, 900px); border-radius: 18px; box-shadow: 0 12px 50px #4b3a2416 } }
+  #state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+  #state.error { position: fixed; left: 16px; right: 16px; bottom: 16px; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; background: #fff3f0; color: #a33; padding: 10px 12px; border-radius: 10px; font-size: 12px; z-index: 10 }
+  #boot { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; gap: 10px; background: #fbf6ef; color: #8a7a63; font-size: 14px; letter-spacing: .08em; animation: bootPulse 1.6s ease-in-out infinite; transition: opacity .35s ease }
+  #boot.done { opacity: 0; pointer-events: none }
+  @keyframes bootPulse { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
+</style>
+</head>
+<body>
+<main>
+  <canvas aria-label="十二生肖十五日竞速 · 网页版不读取微信运动"></canvas>
+  <div id="boot">正在加载 · 首次进入请稍候</div>
+  <div id="state" role="status"></div>
+  <noscript>此游戏需要浏览器启用 JavaScript。</noscript>
+  <details><summary>运动插图版权</summary>运动插图由 <a href="https://openmoji.org/">OpenMoji</a> 设计，采用 <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> 许可；原图未修改，显示时缩放。素材按原样提供，不提供保证。</details>
+</main>
+<script src="game.js" defer></script>
+</body>
+</html>
