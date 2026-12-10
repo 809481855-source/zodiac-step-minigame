@@ -98,7 +98,8 @@ function point(ev) {
 canvas.addEventListener('pointerdown', ev => {
   if (pointerId != null || ev.button !== 0) return;
   pointerId = ev.pointerId;
-  canvas.setPointerCapture(pointerId);
+  // 个别环境（含自动化合成事件）不支持指针捕获，失败不能阻断后续点击
+  try { canvas.setPointerCapture(pointerId); } catch (_) {}
   app.touchStart(...point(ev));
 });
 canvas.addEventListener('pointermove', ev => { if (ev.pointerId === pointerId) app.touchMove(...point(ev)); });

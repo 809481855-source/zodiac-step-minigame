@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, '..');
 const output = path.join(root, '\u53cc\u51fb\u8bd5\u73a9.html');
 const pagesOutput = path.join(root, 'index.html');
 const readSource = name => fs.readFileSync(path.join(root, name), 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trimEnd();
-const modules = ['ui', 'core', 'skins', 'simulation', 'race-motion', 'race-camera', 'race-track', 'race-audio', 'race-dialogue', 'art', 'coats', 'eyes', 'new-years', 'werun', 'competition', 'sports-art'];
+const modules = ['ui', 'core', 'skins', 'simulation', 'race-motion', 'race-camera', 'race-track', 'race-audio', 'audio', 'race-dialogue', 'art', 'coats', 'eyes', 'new-years', 'werun', 'competition', 'sports-art'];
 function build() {
   const { IDS } = require('../src/art');
   const assets = Object.fromEntries(IDS.map(id=>[id,'data:image/png;base64,'+fs.readFileSync(path.join(root,'assets/zodiac',id+'.png')).toString('base64')]));

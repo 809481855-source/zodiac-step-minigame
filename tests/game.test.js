@@ -772,6 +772,41 @@ test('穿戴皮肤后训练面板显示加成后的属性', () => {
   s.click('赛事');s.click('本地练习赛 · 虚拟对手，不计入赛事');s.click('分配训练点 · 剩余 2');
   assert.ok(s.has('96'));assert.ok(s.has('149'));assert.ok(s.has('18'));
 });
+test('菜单音量设置分别调节游戏音乐与操作音效，重新进入仍读取上次数值', () => {
+  const storage={'zodiac-five-days-v1':realSave(8000,{animal:'狗'})};
+  const surface=mockCanvas();let frame;
+  const roster={image:(animal,id)=>({state:'ready',image:{animal,id:id||'original',width:330,height:250}})};
+  const boot=()=>{
+    frame=null;
+    const app=mount({canvas:surface.api,wx:{getStorageSync:key=>storage[key],setStorageSync:(key,value)=>{storage[key]=JSON.parse(JSON.stringify(value));}},width:390,height:844,density:1,intro:false,roster,devMode:false,raf:fn=>{frame=fn;}});
+    frame();
+    return app;
+  };
+  let app=boot();
+  const click=label=>{const {x,y}=surface.label(label);app.tap(x,y);frame();};
+  click('菜单');
+  assert.ok(surface.label('音量设置'),'营地菜单需要音量设置入口');
+  click('音量设置');
+  assert.ok(surface.has('游戏音乐'));assert.ok(surface.has('操作音效'));
+  assert.ok(surface.has('40%'));assert.ok(surface.has('70%'),'默认背景音乐 40%、交互音效 70%');
+  assert.ok(surface.has('试音'));assert.ok(surface.has('恢复默认'));
+  // 390×844 下设置弹框垂直居中：两条滑轨位于设计坐标 y=395 / y=475
+  app.touchStart(354,395);app.touchEnd(354,395);frame();
+  assert.ok(surface.has('100%'),'拖动滑块后音量即时生效');
+  app.touchStart(36,475);app.touchEnd(36,475);frame();
+  assert.ok(surface.has('0%'));
+  assert.equal(storage['zodiac-audio-music'],1);
+  assert.equal(storage['zodiac-audio-sfx'],0);
+  click('恢复默认');
+  assert.ok(surface.has('40%'));assert.ok(surface.has('70%'));
+  assert.equal(storage['zodiac-audio-music'],.4);
+  click('关闭');
+  assert.equal(surface.has('游戏音乐'),false);
+  app=boot();
+  const reopen=label=>{const {x,y}=surface.label(label);app.tap(x,y);frame();};
+  reopen('菜单');reopen('音量设置');
+  assert.ok(surface.has('40%'));assert.ok(surface.has('70%'));
+});
 test('营地名牌与品质标签作为一组始终水平居中', () => {
   for(const name of ['龙','复古风格','一二三四五六七八九十十一']) {
     const s=session({raw:realSave(8000,{animal:'龙',name})});

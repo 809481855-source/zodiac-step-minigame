@@ -42,6 +42,7 @@
 - 微信入口从包内 `assets/zodiac` 加载；构建工具将同一套 PNG 嵌入 `双击试玩.html`。请不要把源 PSD、重复投影或界面参考图放进运行包。
 - 运动列表插图由 [OpenMoji](https://openmoji.org/) 设计，使用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)；原图未修改，显示时缩放。素材来源、许可全文和说明见 `assets/sports/`，素材按原样提供、不提供保证。跳绳、健身操、徒步分别以工具、体操、徒步靴示意。
 - 微信加载 `assets/sports/` 本地图，浏览器构建将相同文件嵌入 HTML；`src/sports-art.js` 在入口包装 Canvas 文本绘制，识别列表的运动标签并绘图，未修改 `ui.js` 或 `core.js`。运行 `node tools/fetch-sports-art.js` 可重新下载固定版本素材。
+- 背景音乐与交互音效由 `src/audio.js` 用 WebAudio 实时合成，不使用任何音频文件（单文件试玩与微信包都无需额外素材）：营地与各页循环「游戏音乐」，比赛发令后切到「比赛音乐」，并合成倒数、发令枪、结算庆祝与点击音效。营地菜单 →「音量设置」用两条滑块分别调节音乐与音效，数值保存在 `zodiac-audio-music` / `zodiac-audio-sfx`，首次触摸后才创建音频上下文（遵循浏览器自动播放限制），切后台自动挂起。
 - 界面字体使用 [思源柔黑 GenKiGothic](https://github.com/ButTaiwan/genyog-font)（思源黑体的圆角版，SIL OFL 1.1 免费商用），文件为 `assets/fonts/GenKiGothic-Subset.ttf`，已按游戏源码实际用字做子集化（约 237 KB，呈 CFF 转为 TrueType 轮廓）。微信入口用 `wx.loadFont` 加载后通过 `setFontFamily` 生效；浏览器构建把字体以 base64 内联进 `双击试玩.html` 的 `@font-face`。改动界面文案后运行 `py -3 tools/subset-font.py <GenKiGothic2TC-R.otf>`（源文件见 genyog-font 的 `GenKiGothic2TC-otf.zip`）重新生成子集，否则新字会回退到系统字体。
 
 ## 开发者：生成、打包与测试

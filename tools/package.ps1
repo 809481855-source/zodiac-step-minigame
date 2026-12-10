@@ -8,7 +8,7 @@ $files = @(
   ((-join [char[]](0x5b9e,0x6d4b,0x62a5,0x544a)) + '.md'),
   ((-join [char[]](0x53cc,0x51fb,0x8bd5,0x73a9)) + '.html'),
   'src/art.js', 'src/coats.js', 'src/eyes.js', 'src/config.js', 'src/core.js', 'src/new-years.js', 'src/ui.js', 'src/werun.js',
-  'src/race-motion.js', 'src/race-camera.js', 'src/race-track.js', 'tests/race.test.js',
+  'src/race-motion.js', 'src/race-camera.js', 'src/race-track.js', 'src/race-audio.js', 'src/audio.js', 'tests/race.test.js',
   'server/werun.js', 'tests/game.test.js', 'tests/coats.test.js', 'tools/preview.html', 'tools/preview.js', 'tools/package.ps1',
   'tools/build-offline.js', 'tools/browser-entry.js', 'tools/fetch-sports-art.js', 'src/sports-art.js', 'tests/sports-art.test.js', 'assets/sports/LICENSE.txt', 'assets/sports/ATTRIBUTION.md'
 )

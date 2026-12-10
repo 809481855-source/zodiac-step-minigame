@@ -1,4 +1,4 @@
-function createRaceAudio(createContext, muted=false) {
+function createRaceAudio(createContext, muted=false, output) {
   let context, lastStage=null, lastTarget, sprint=false, lastSound=-Infinity, nodes=[];
   function stop() {
     for(const node of nodes) { try { node.stop(); } catch (_) {} }
@@ -23,7 +23,9 @@ function createRaceAudio(createContext, muted=false) {
       gain.gain.setValueAtTime(.0001,t);
       gain.gain.exponentialRampToValueAtTime(kind==='sprint'?.075:.045,t+.025);
       gain.gain.exponentialRampToValueAtTime(.0001,t+.22);
-      oscillator.connect(gain);gain.connect(context.destination);
+      // 传入 output 时接入统一的音效通道，跟随设置里的音效音量
+      const destination=typeof output==='function'?output():null;
+      oscillator.connect(gain);gain.connect(destination||context.destination);
       nodes.push(oscillator);
       oscillator.onended=()=>{nodes=nodes.filter(node=>node!==oscillator);try { oscillator.disconnect();gain.disconnect(); } catch (_) {}};
       oscillator.start(t);oscillator.stop(t+.23);lastSound=now;
