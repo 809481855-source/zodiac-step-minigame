@@ -7,7 +7,7 @@
   "packOptions": {"ignore": [
     {"type":"folder","value":"server"}, {"type":"folder","value":"tests"}, {"type":"folder","value":"tools"},
     {"type":"folder","value":"artifacts"}, {"type":"folder","value":"web"}, {"type":"folder","value":"design"},
-    {"type":"folder","value":"docs"}, {"type":"file","value":"README.md"}, {"type":"file","value":"实测报告.md"},
+    {"type":"folder","value":"docs"}, {"type":"file","value":"README.md"},
     {"type":"file","value":"双击试玩.html"}, {"type":"file","value":"index.html"},
     {"type":"suffix","value":".webp"}, {"type":"file","value":".gitignore"}
   ],"include": []}
