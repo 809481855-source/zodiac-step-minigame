@@ -15,7 +15,7 @@ createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': types['.html'], 'Cache-Control': 'no-store' }).end(site.html);
     return;
   }
-  if (url === '/game.js') {
+  if (url === '/web/game.js') {
     res.writeHead(200, { 'Content-Type': types['.js'], 'Cache-Control': 'no-store' }).end(site.script);
     return;
   }

@@ -2,14 +2,14 @@
 // 产物：
 //   双击试玩.html  单文件离线版（图片、字体全部内联，双击即可玩）
 //   index.html     线上版外壳（约 4KB，先出加载界面）
-//   game.js        线上版脚本（外链、可被浏览器缓存）
-// 线上版的图片/字体走相对路径，避免把 1MB 以上的 base64 塞进首屏 HTML。
+//   web/game.js    线上版脚本（外链、可被浏览器缓存）
+// 注意：根目录的 game.js 是微信小游戏入口，不能覆盖。
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, '\u53cc\u51fb\u8bd5\u73a9.html');
 const pagesOutput = path.join(root, 'index.html');
-const pagesScript = path.join(root, 'game.js');
+const pagesScript = path.join(root, 'web', 'game.js');
 const readSource = name => fs.readFileSync(path.join(root, name), 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trimEnd();
 const modules = ['ui', 'core', 'skins', 'simulation', 'race-motion', 'race-camera', 'race-track', 'race-audio', 'audio', 'race-dialogue', 'week-event', 'week-bots', 'art', 'coats', 'eyes', 'new-years', 'werun', 'competition', 'sports-art'];
 const zodiacIds = () => require('../src/art').IDS;
@@ -105,6 +105,7 @@ if (require.main === module) {
   } else {
     fs.writeFileSync(output, html, 'utf8');
     fs.writeFileSync(pagesOutput, site.html, 'utf8');
+    fs.mkdirSync(path.dirname(pagesScript), { recursive: true });
     fs.writeFileSync(pagesScript, site.script, 'utf8');
     console.log(output);
     console.log(pagesOutput);
