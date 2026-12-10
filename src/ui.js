@@ -213,11 +213,11 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     state.animal=draft.animal;state.color=draft.color;state.adopted=true;
     draft=null;clearBirth();show('');go('home');persist();sound.play('confirm');
   };
-  function rect(x,y,w,h,r,fill,stroke) {
+  function rect(x,y,w,h,r,fill,stroke,lw=1) {
     r = Math.min(r,w/2,h/2);
     g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r);
     g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath();
-    if(fill){g.fillStyle=fill;g.fill();} if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.stroke();}
+    if(fill){g.fillStyle=fill;g.fill();} if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke();}
   }
   function card(x,y,w,h,r=R.lg,fill=B.panel) {
     rect(x,y+2,w,h,r,'#5b45280f');
@@ -332,7 +332,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   function header(title, kicker) {
     diamond(g,26,23,4.5,B.pink); text(kicker,39,23,FS.cap,B.dim,true);
     text(title,20,54,FS.h1,B.light,true);
-    pill(simulationHome?'开发者模式':'真实数据 / 本地',258,42,112,'#f0ead9',B.leaf);
+    pill(simulationHome?'开发者模式':'真实数据 / 本地',258,42,112,B.honey,B.dim);
     rule(20,77,370,77,B.line);
   }
   // 卡片标题行：16px 粗体标题 + 右侧 12px 主色动作 + 细分隔线，卡片内边距统一 16。
@@ -357,7 +357,8 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   function animalTiles(x,y) {
     C.ZODIAC.forEach((animal,i)=>{
       const xx=x+i%4*81, yy=y+Math.floor(i/4)*79, on=animal===state.animal;
-      rect(xx,yy,74,73,R.md,on?B.blush:B.panel,on?B.rose:B.line);
+      rect(xx,yy,74,73,R.md,on?B.blush:B.panel,on?B.pink:B.line,on?2:1);
+      if(on) rect(xx+3,yy+3,68,67,R.md-3,null,B.blush);
       draw(xx+37,yy+29,42,animal,undefined,state.color);text(animal,xx+37,yy+58,FS.body,on?B.pink:B.light,true,'center');
       hit(xx,yy,74,73,()=>{if(!modal) draft={origin:page,via:'colors',animal,color:state.color};preview(animal);});
     });
@@ -494,7 +495,9 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       else rule(36,y+47,354,y+47,B.line);
       text(demo?`模拟第 ${i+1} 日`:d,40,y+24,FS.body,on?B.pink:B.light,true);
       if(on) text(demo?'模拟':'今日',demo?140:143,y+24,FS.cap,B.pink,true);
-      text(`${days[d]===undefined?'未同步':num(days[d])} / ${num(C.dailyGoal(i))}`,354,y+24,FS.body,days[d]===undefined?B.dim:B.light,false,'right');
+      // 固定宽度的数值列：数字右对齐到 296，斜杠与目标从 306 起，位置不随长度跳动
+      text(days[d]===undefined?'—':num(days[d]),296,y+24,FS.body,days[d]===undefined?B.dim:B.light,false,'right');
+      text('/ '+num(C.dailyGoal(i)),306,y+24,FS.sub,B.dim);
     }
     const end=282+C.SEASON_DAYS*52;
     wrap(stepRule,36,end,318,18,B.dim,FS.sub);
@@ -509,14 +512,14 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       return list;
     },[]).sort((a,b)=>a.phase-b.phase||b.count-a.count||(a.name<b.name?-1:a.name>b.name?1:0));
   }
-  const learnedHeight = () => 66 + Math.max(1,learnedSkills().length) * 30 + 34;
+  const learnedHeight = () => { const n=learnedSkills().length; return n ? 66+n*30+34 : 96; };
   function codex() {
     header('生肖血缘','当前伙伴 / 技能 / 历代');
     card(20,94,350,110);
     text(`当前生肖 · ${state.animal}`,36,122,20,B.light,true);
     text(`品质 ${state.qualities[state.animal]||'普通'} · ${palette(state.animal,state.color).label}`,36,151,FS.body,B.dim);
     const training=currentTraining(), points=training.points+training.attributes.reduce((sum,value)=>sum+value,0);
-    text(`伙伴名字 · ${state.name}`,36,178,FS.body,B.leaf,true);
+    text(`伙伴名字 · ${state.name}`,36,178,FS.body,B.pink,true);
     draw(310,150,72,state.animal,undefined,state.color);
     card(20,218,350,180);
     text('生肖专属技能',36,244,FS.h2,B.light,true);
@@ -526,7 +529,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     card(20,top,350,height);
     text('习得技能',36,top+26,FS.h2,B.light,true);
     text(`共 ${state.skills.length} 个`,354,top+26,FS.sub,B.dim,false,'right');
-    if(!learned.length) text('尚未习得，完成步数任务或看广告可获得',36,top+56,FS.body,B.dim);
+    if(!learned.length) text('尚未习得，完成步数任务或看广告可获得',36,top+62,FS.body,B.dim);
     learned.forEach((skill,i)=>text(`${skill.name} ×${skill.count} · ${C.PHASES[skill.phase]}减少 ${(skill.count*skill.bonus/1000).toFixed(2)} 秒`,36,top+56+i*30,FS.body,B.leaf));
     text('技能可重复获得并无限叠加，越多越强。',36,top+height+14,FS.cap,B.dim);
     const historyTop=top+height+38, historyHeight=Math.max(110,64+state.lineage.length*54);
@@ -566,14 +569,13 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     titleParts.forEach(([t,s],i)=>{ g.font='bold '+s+'px '+fontFamily; g.fillText(t,titleX,titleBase); titleX+=titleWidths[i]; });
     g.textBaseline='middle';
     const buttonY=Math.min(H-84,Math.max(H*0.72,titleY+230));
-    const size=Math.max(42,Math.min(68,W*0.175));
-    const bandTop=titleY+55, bandBottom=buttonY-40, half=Math.max(size*.5+40,(bandBottom-bandTop)/2);
-    const radius=Math.max(52,Math.min(112,W*0.29,half-size*.5)), cy=(bandTop+bandBottom)/2;
-    introAnimals.map((animal,i) => {
-      const angle=-now/900+i*Math.PI*2/5;
-      const hop=Math.abs(Math.sin(now/130+i*2.1));
-      return { animal, x:195+Math.cos(angle)*radius, y:cy+Math.sin(angle)*radius-hop*10, size:size-hop*4 };
-    }).sort((a,b)=>a.y-b.y).forEach(item => {
+    // 登录页：5 个生肖改为规则金字塔（2 / 1 / 2），水平与垂直间距均匀
+    const bandTop=titleY+52, bandBottom=buttonY-44, rowGap=(bandBottom-bandTop)/3;
+    const size=Math.max(38,Math.min(68,W*0.175,rowGap*.86)), colGap=Math.min(168,W*.46);
+    const rows=[bandTop+rowGap*.5,bandTop+rowGap*1.5,bandTop+rowGap*2.5];
+    const slots=[[-0.5,0],[0.5,0],[0,1],[-0.5,2],[0.5,2]];
+    introAnimals.forEach((animal,i)=>{
+      const [col,row]=slots[i], item={ animal, x:195+col*colGap, y:rows[row], size };
       ellipse(g,item.x,item.y+item.size*.42,item.size*.2,item.size*.06,'#5c45280f');
       draw(item.x,item.y,item.size,item.animal,now,'original');
     });
@@ -871,8 +873,18 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   function lobby() {
     if(simulationHome) {
       header('本地模拟赛事','开发模拟 · 不连接网络');
-      wrap('仅使用模拟训练数据和虚拟对手，不上传成绩，也不代表真实赛事。',20,112,350,20,B.dim,FS.body);
-      button('本地练习赛 · 虚拟对手',20,175,350,BTN.lg,()=>go('race'),'primary');
+      // 内容块（说明 → 按钮 → 说明卡 → 规则卡，共 386 高）在导航栏上方的可用区域内垂直居中
+      const oy=Math.max(0,Math.round((H-NAV-95-386)/2)-71);
+      wrap('模拟训练数据与虚拟对手，不上传成绩，不代表真实赛事。',20,166+oy,350,20,B.dim,FS.body);
+      button('本地练习赛 · 虚拟对手',20,206+oy,350,BTN.lg,()=>go('race'),'primary');
+      card(20,284+oy,350,96);
+      wrap('练习赛使用当前训练数据与 11 位虚拟对手，\n不计入真实赛事，也不影响排名。',36,320+oy,318,20,B.dim,FS.sub);
+      card(20,402+oy,350,150);
+      text('练习赛规则',36,432+oy,FS.h3,B.light,true);
+      rule(36,448+oy,354,448+oy,B.line);
+      text('① 使用当前训练数据与虚拟对手',36,470+oy,FS.sub,B.dim);
+      text('② 比赛结果不计入真实赛事排名',36,498+oy,FS.sub,B.dim);
+      text('③ 可随时复看整场比赛',36,526+oy,FS.sub,B.dim);
       return;
     }
     header('赛事大厅','线上步数排行 · 非实时对战');
@@ -962,7 +974,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   const ease = t => { const u=clamp(t);return u*u*(3-2*u); };
   const startCount = t => Math.ceil(-t/970);
   function standings(r,y) {
-    text('终点排名 / 分段耗时',20,y,FS.h2,B.light,true);
+    text('终点排名 / 分段耗时',20,y,FS.h3,B.light,true);
     r.ranks.forEach((runner,i)=>{
       const top=y+14+i*27;
       rect(20,top,350,24,R.sm,runner.id==='you'?'#f9e8ef':'#f8f3e8');
@@ -1149,16 +1161,23 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       button('前往练习赛',20,y+179,350,BTN.lg,()=>go('race'),'primary'); return;
     }
     const r=C.race(s);
-    rect(20,y,350,115,R.lg,'#fdf4e6',B.line);
-    draw(307,y+59,76,s.animal,undefined,s.color);
+    rect(20,y,350,146,R.lg,'#fdf4e6',B.line);
+    draw(322,y+42,62,s.animal,undefined,s.color);
     text(`${s.animal} · ${palette(s.animal,s.color).label}`,36,y+31,20,B.pink,true);
-    text(`${s.attributes?(s.version===2?'六项能力 ':'五项能力 ')+s.attributes.join('·'):'训练 '+C.TRAIN[s.train]}`,36,y+60,FS.sub,B.dim);
-    text(`出招 ${C.PHASES[s.timing]} / ${r.runners.length} 个参赛生肖`,36,y+87,FS.sub,B.dim);
-    button('复看整场比赛',20,y+126,350,BTN.lg,()=>startRace(s,true),'primary');
-    standings(r,y+203);
+    // 六项能力：3 列 × 2 行小网格（标签 11px 灰 + 数值 13px 粗），数值取自快照 attributes
+    if(s.attributes) C.ATTRIBUTES.forEach((label,i)=>{
+      const cx=36+(i%3)*106, ry=y+84+Math.floor(i/3)*22;
+      const value=s.attributes[i];
+      text(label,cx,ry,FS.cap,B.dim);
+      text(value===undefined?'—':num(value),cx+34,ry,FS.body,B.light,true);
+    });
+    else text(`训练 ${C.TRAIN[s.train]}`,36,y+84,FS.sub,B.dim);
+    text(`出招 ${C.PHASES[s.timing]} / ${r.runners.length} 个参赛生肖`,36,y+128,FS.sub,B.dim);
+    button('复看整场比赛',20,y+157,350,BTN.lg,()=>startRace(s,true),'primary');
+    standings(r,y+234);
   }
   const fullPage = () => page==='loading'||page==='login'||page==='welcome'||page==='preview'||(page==='race'&&!!(started||awardsAt));
-  const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:540,settings:386,rename:285,confirm:298,training:484,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
+  const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:484,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
   function birthView(y,h) {
     const today=C.bjDay(Date.now()), yearMax=Math.min(C.lastYear,Number(today.slice(0,4)));
     const choice=C.birthMonth(birthYear,birthMon,today,birthSide);
@@ -1244,7 +1263,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       const current=active(), day=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
       const done=day?(exercise.counts||{})[day]||0:0, left=Math.max(0,C.EXERCISE_LIMIT-done);
       text('运动定制计划',36,y+32,FS.sheet,B.light,true);
-      wrap(simulationHome?'开发模拟：照片仅用于本次打卡，不保存、不上传；补充步数只计入模拟任务。':'自报运动未核验；照片仅用于本次打卡，不保存、不上传。补充步数不写入微信运动。',36,y+68,316,19,B.dim,FS.sub);
+      wrap(simulationHome?'开发模拟：照片仅用于本次打卡，不上传、不保存。':'自报运动未核验；照片仅用于本次打卡，不上传、不保存。补充步数不写入微信运动。',36,y+68,316,19,B.dim,FS.sub);
       text(plan?`已锁定：${plan.sport} · ${plan.minutes} 分钟`:'运动项目',36,y+132,FS.body,B.light,true);
       text(`今日 ${done}/${C.EXERCISE_LIMIT} 次`,354,y+132,FS.sub,left>0?B.pink:B.dim,true,'right');
       button(plan?plan.sport:exerciseSport||'选择运动项目',36,y+152,318,BTN.md,!plan?()=>{exerciseDraft=exerciseSport;show('sports');}:null,plan?'disabled':'outline');
@@ -1257,22 +1276,29 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
         if(keyboardOpen && typeof wx.hideKeyboard==='function') wx.hideKeyboard();
         exercise.plan={sport:exerciseSport,minutes,date:day,start:Date.now(),end:null};persist();exerciseMessage='计划已锁定，倒计时结束后可打卡；如需提前结束请点下方按钮。';
       }:null,plan?'disabled':'primary');
-      if(plan&&Number.isFinite(plan.start)) {
-        const remain=Math.max(0,plan.start+plan.minutes*60000-Date.now());
-        const end=plan.end;
-        text(end?`已结束 · 00:00:00`:fmtClock(remain),195,y+492,40,'#d63b3b',true,'center');
-      }
-      const running=!!plan&&Number.isFinite(plan.start)&&!Number.isFinite(plan.end)&&plan.start+plan.minutes*60000>Date.now();
-      const ready=!!plan&&!running;
-      button(choosingPhoto?'正在选择照片…':left===0?'今日打卡次数已用完':running?'倒计时中…':'选择照片并打卡',36,y+396,318,BTN.lg,ready&&!choosingPhoto&&day&&left>0?photoExercise:null,ready&&left>0?'blue':'disabled');
+      // 智慧说明并入锁定按钮紧下方，作为辅助说明行
       const hint='完美完成计划可得智慧 +4 / +6 / +8';
       g.font=FS.cap+'px '+fontFamily;
       const hintW=g.measureText(hint).width, groupLeft=(W-(hintW+8+26))/2, circleX=groupLeft+hintW+8+13;
-      text(hint,groupLeft,y+580,FS.cap,B.dim);
-      g.beginPath();g.arc(circleX,y+580,13,0,Math.PI*2);g.strokeStyle=B.dim;g.lineWidth=1.5;g.stroke();
-      text('?',circleX,y+580,FS.sub,B.dim,true,'center');
-      hit(circleX-24,y+566,52,40,()=>{wisdomFrom='exercise';show('wisdomHelp');});
-      if(running) button('提前结束运动',36,y+522,318,BTN.md,()=>show('exerciseStop'),'outline');
+      text(hint,groupLeft,y+392,FS.cap,B.dim);
+      g.beginPath();g.arc(circleX,y+392,13,0,Math.PI*2);g.strokeStyle=B.dim;g.lineWidth=1.5;g.stroke();
+      text('?',circleX,y+392,FS.sub,B.dim,true,'center');
+      hit(circleX-24,y+378,52,40,()=>{wisdomFrom='exercise';show('wisdomHelp');});
+      const running=!!plan&&Number.isFinite(plan.start)&&!Number.isFinite(plan.end)&&plan.start+plan.minutes*60000>Date.now();
+      const ready=!!plan&&!running;
+      if(plan&&Number.isFinite(plan.start)) {
+        const remain=Math.max(0,plan.start+plan.minutes*60000-Date.now());
+        const end=plan.end;
+        text(end?`已结束 · 00:00:00`:fmtClock(remain),195,h-232,40,'#d63b3b',true,'center');
+      } else {
+        // 未锁定计划时，用一行状态摘要填充中部留白
+        const summaryY=(392+(h-126))/2;
+        rect(36,summaryY-22,318,44,R.md,'#f7f1e5');
+        text(`今日已打卡 ${done} / ${C.EXERCISE_LIMIT} 次 · 计划未锁定`,195,summaryY,FS.sub,B.dim,false,'center');
+      }
+      // 打卡按钮固定到底部说明上方（间距 12）
+      button(choosingPhoto?'正在选择照片…':left===0?'今日打卡次数已用完':running?'倒计时中…':'选择照片并打卡',36,h-126,318,BTN.md,ready&&!choosingPhoto&&day&&left>0?photoExercise:null,ready&&left>0?'subtle':'disabled');
+      if(running) button('提前结束运动',36,h-180,318,BTN.md,()=>show('exerciseStop'),'outline');
       wrap(exerciseMessage||(simulationHome?(day?(left>0?`模拟打卡每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；补充步数计入模拟任务。`:'今日模拟打卡次数已用完。'):'模拟赛季未开始或不在赛季内，请先在开发模拟设置中开始模拟赛季。'):!current.season.id?'赛季未配置，请先配置并同步微信运动后再打卡。':!day?'当前不在赛季内，无法打卡。':left>0?`每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；未结束的计时跨日仍保持锁定。`:'今日打卡次数已用完。'),36,h-62,316,18,B.pink,FS.sub);
     } else if(modal==='exerciseStop') {
       const p=state[state.mode].exercise.plan;
@@ -1295,17 +1321,21 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       } else wrap(status||'本日次数已用完或赛季外不可领取。',36,y+95,316,20,B.dim,FS.body);
     } else if(modal==='snacks') {
       text('点心',195,y+32,FS.sheet,B.light,true,'center');
+      // 「?」加一个 34×34 的 app 内圆角浅底块，命中区与色块一致
+      rect(308,y+15,34,34,10,B.honey,B.line);
       text('?',325,y+32,FS.sheet,B.dim,true,'center');
-      hit(301,y+10,48,44,()=>show('snackHelp'));
+      hit(308,y+15,34,34,()=>show('snackHelp'));
       text(`${state.animal} · 已喂养 ${state.fed[state.animal]} 次`,195,y+66,FS.sub,B.dim,true,'center');
       text('点选点心喂养 · 运动打卡可获得',195,y+91,FS.cap,B.dim,false,'center');
       C.SNACKS.forEach((name,i)=>{
         const x=33+i%2*163, yy=y+110+Math.floor(i/2)*61, count=state.snacks[name];
         rect(x,yy,155,54,R.md,'#fdf6e9');
-        text(snackIcons[i],x+23,yy+27,24,B.light,false,'center');
+        // 数量角标与名称同一基线，右对齐到格子内边距 12
         text(name,x+46,yy+18,FS.sub,B.light,true);
-        text(`×${count}`,x+144,yy+39,FS.cap,B.dim,true,'right');
-        if(!count) rect(x,yy,155,54,R.md,'rgba(43,36,28,0.15)');
+        text(`×${count}`,x+143,yy+18,FS.cap,B.dim,true,'right');
+        g.save();g.globalAlpha=count?1:.4;
+        text(snackIcons[i],x+23,yy+27,24,B.light,false,'center');
+        g.restore();
         if(count) hit(x,yy,155,54,()=>{
           if(feeding && Date.now()-feeding.start<feedDuration) return;
           const next=C.feedSnack(state,name);
@@ -1344,8 +1374,13 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
         rect(124,yy+14,bar,12,6,'#f4eee2');
         if(value>0) rect(124,yy+14,Math.max(3,bar*Math.min(value/attributeScale,1)),12,6,['#edb9c5','#aad9cb','#ecc999','#bcb6df','#a9cfe0','#e0be65'][i]);
         if(i!==C.WISDOM && currentTraining().points && currentTraining().attributes[i]<C.ATTRIBUTE_CAPS[i]) button('+1',304,yy,50,BTN.sm,()=>{if(simulationHome) {simulation.training=C.allocate(simulation.training,i);saveSimulation();} else {state[state.mode].training=C.allocate(currentTraining(),i);persist();}},'primary');
-        if(i===C.WISDOM) text('运动获得',354,yy+20,FS.cap,B.dim,false,'right');
-        if(i===C.WISDOM) hit(24,yy-6,280,44,()=>{wisdomFrom='training';show('wisdomHelp');});
+        // 智慧行：占位「+1」用禁用样式（不可点），副标题「运动获得」移到标签下方，六行右侧结构一致
+        if(i===C.WISDOM) {
+          rect(304,yy,50,BTN.sm,R.sm-2,'#f1ece1');
+          text('+1',329,yy+BTN.sm/2,FS.body,'#b4a89a',true,'center');
+          text('运动获得',36,yy+36,FS.cap,B.dim);
+          hit(24,yy-6,272,46,()=>{wisdomFrom='training';show('wisdomHelp');});
+        }
         text(num(value),296,yy+20,FS.h3,B.light,true,'right');
       });
       text(`基础属性 + 已分配点；满格代表 ${attributeScale}。`,36,y+433,FS.cap,B.dim);
@@ -1428,15 +1463,27 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     } else if(modal==='menu') {
       text('营地菜单',36,y+32,FS.sheet,B.light,true);
       wrap('十二生肖 · 十五日竞速',36,y+70,316,17,B.dim,FS.body);
-      button('手选生肖',36,y+100,153,BTN.md,()=>startDraft('animals'),'primary');
-      button('更换配色',201,y+100,153,BTN.md,()=>startDraft('colors'),'blue');
-      button('按出生年月选本命',36,y+154,318,BTN.md,()=>startDraft('birth'));
-      button('修改名字',36,y+208,318,BTN.md,()=>{nameDraft=state.name;nameError='';show('rename');});
-      button(simulationHome?'开发模拟设置':'微信运动设置',36,y+262,318,BTN.md,()=>show(simulationHome?'simulation':'source'));
-      button('查看十五日记录',36,y+316,318,BTN.md,()=>{show('');go('records');});
-      button('生肖皮肤',36,y+370,318,BTN.md,()=>{skinMessage='';show('skins');},'blue');
-      button('音量设置',36,y+424,318,BTN.md,()=>show('settings'));
-      text('旧存档保留，不计入真实数据。',36,y+490,FS.cap,B.dim);
+      // 三组：外观 / 记录 / 设置，组标题 11px 浅色，组间 22px
+      let gy=y+96;
+      const group=(title,items)=>{
+        text(title,36,gy,FS.cap,B.faint,true);
+        gy+=18;
+        items.forEach(([label,click,kind])=>{button(label,36,gy,318,BTN.md,click,kind||'subtle');gy+=BTN.md+10;});
+        gy+=12;
+      };
+      group('外观',[
+        ['手选生肖',()=>startDraft('animals'),'primary'],
+        ['按出生年月选本命',()=>startDraft('birth')],
+        ['更换配色',()=>startDraft('colors')],
+        ['生肖皮肤',()=>{skinMessage='';show('skins');}]
+      ]);
+      group('记录',[['查看十五日记录',()=>{show('');go('records');}]]);
+      group('设置',[
+        ['音量设置',()=>show('settings')],
+        ['修改名字',()=>{nameDraft=state.name;nameError='';show('rename');}],
+        [simulationHome?'开发模拟设置':'微信运动设置',()=>show(simulationHome?'simulation':'source')]
+      ]);
+      text('旧存档保留，不计入真实数据。',36,gy+14,FS.cap,B.dim);
     } else if(modal==='settings') {
       text('音量设置',36,y+32,FS.sheet,B.light,true);
       wrap('游戏音乐与操作音效分别调节，左右滑动滑块，设置会自动保存。',36,y+72,318,20,B.dim,FS.body);
@@ -1521,9 +1568,9 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     if(page==='preview') return Math.max(15,Math.min(65,H*.077))+679;
     if(page==='home') return Math.min(787+grow+noteExtra(),Math.max(0,H-NAV));
     if(page==='loading'||page==='login') return H;
-    if(page==='records') return 363+C.SEASON_DAYS*52;
-    if(page==='codex') return 412+learnedHeight()+38+Math.max(110,64+state.lineage.length*54)+298;
-    if(page==='lobby') return ranking?Math.max(520,487+ranking.results.length*42):Math.max(550,500+(eventKind==='friend'?50:0)+events.filter(e=>e.kind===eventKind).length*117);
+    if(page==='records') return 377+C.SEASON_DAYS*52;
+    if(page==='codex') return 412+learnedHeight()+38+Math.max(110,64+state.lineage.length*54)+312;
+    if(page==='lobby') return simulationHome?620:(ranking?Math.max(520,487+ranking.results.length*42):Math.max(550,500+(eventKind==='friend'?50:0)+events.filter(e=>e.kind===eventKind).length*117));
     if(page==='event') return 730;
     if(page==='review') return 752;
     if(page==='race') {
@@ -1531,7 +1578,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       if(started||awardsAt) return H;
       return raceMode==='event'?95+360+result.runners.length*27+24:95+285+result.runners.length*27;
     }
-    return state.replay[state.mode]?95+227+C.fieldSize(state.replay[state.mode].field)*27:332;
+    return state.replay[state.mode]?95+276+C.fieldSize(state.replay[state.mode].field)*27:332;
   }
   function setScroll(next) {
     if(modal==='sports') modalScroll=Math.max(0,Math.min(next,Math.max(0,Math.ceil(C.SPORTS.length/2)*206-14-Math.max(0,(H-80)-104))));
