@@ -25,6 +25,7 @@ module.exports = {
   zodiacByBirth: time.zodiacByBirth, birthMonth: time.birthMonth, qi: time.qi, stage: time.stage,
   // 训练、奖励与运动
   SPORTS: progress.SPORTS, AD_LIMIT: progress.AD_LIMIT, AD_STEPS: progress.AD_STEPS, EXERCISE_LIMIT: progress.EXERCISE_LIMIT,
+  DIARY_LIMIT: progress.DIARY_LIMIT, DIARY_NOTE: progress.DIARY_NOTE, addDiary: progress.addDiary, cleanDiaries: progress.cleanDiaries,
   exerciseWisdom: progress.exerciseWisdom, settleExercise: progress.settleExercise, qualityProbabilities: progress.qualityProbabilities, completeExercise: progress.completeExercise, adReward: progress.adReward,
   rewardDays: progress.rewardDays, dailyGoal: progress.dailyGoal, training: progress.training, allocate: progress.allocate,
   // 赛跑

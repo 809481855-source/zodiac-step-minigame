@@ -68,6 +68,8 @@ function camp(ctx, now) {
       const nameW=g.measureText(state.name).width, left=Math.round((LW-(nameW+12+70))/2);
       text(state.name,left,nameY,nameSize,B.light,true);
       pill(quality,left+nameW+12,nameY-12,70,qualityStyle[0],qualityStyle[1]);
+      pill('分享',left+nameW+90,nameY-12,70,'#000000','#ffffff');
+      hit(left+nameW+90,nameY-22,70,44,()=>ctx.shareGame());
     }
 
     const sy=318+grow;

@@ -12,7 +12,7 @@ function sports(ctx) {
   g.save();g.globalAlpha=.5;ellipse(g,LW-42,4,72,72,B.blush);g.restore();
   text('选择运动项目',24,58,27,B.light,true);
   text('选好项目后设置时长，打卡可领点心与属性',24,86,FS.sub,B.dim);
-  button('返回',LW-102,22,78,BTN.md,()=>show('exercise'),'subtle');
+  ctx.backButton(LW-84,10,44,44,()=>show('exercise'));
   g.save();clip(top,end-top);g.translate(0,-modalScroll);
   ctx.hitOffset=modalScroll;ctx.hitLimit=end;
   C.SPORTS.forEach((sport,i)=>{
@@ -38,7 +38,7 @@ function exercise(ctx, y, h) {
   const current=active(), day=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
   const done=day?(exercise.counts||{})[day]||0:0, left=Math.max(0,C.EXERCISE_LIMIT-done);
   text('运动定制计划',36,y+32,FS.sheet,B.light,true);
-  wrap(simulationHome?'开发模拟：照片只做本地校验（拍摄时间+去重），不上传、不保存。':ctx.photoReviewEndpoint?'照片要同时出现本人与运动元素，AI 审核通过才发奖；照片仅用于本次审核，不保存。':'照片要同时出现本人与运动元素；未配置审核服务时只检查照片是否带拍摄时间并防止重复用图，照片不保存。',36,y+68,LW-72,19,B.dim,FS.sub);
+  wrap(simulationHome?'开发模拟：照片只做本地校验（拍摄时间+去重），不上传原图；打卡记录里会留一张小尺寸缩略图。':ctx.photoReviewEndpoint?'照片要同时出现本人与运动元素，AI 审核通过才发奖；原图仅用于本次审核，打卡记录里只留小尺寸缩略图。':'照片要同时出现本人与运动元素；未配置审核服务时只检查照片是否带拍摄时间并防止重复用图，打卡记录里只留小尺寸缩略图。',36,y+68,LW-72,19,B.dim,FS.sub);
   text(plan?`已锁定：${plan.sport} · ${plan.minutes} 分钟`:'运动项目',36,y+132,FS.body,B.light,true);
   text(`今日 ${done}/${C.EXERCISE_LIMIT} 次`,LW-36,y+132,FS.sub,left>0?B.pink:B.dim,true,'right');
   button(plan?plan.sport:exerciseSport||'选择运动项目',36,y+152,LW-72,BTN.md,!plan?()=>{ctx.exerciseDraft=exerciseSport;show('sports');}:null,plan?'disabled':'outline');
@@ -64,18 +64,19 @@ function exercise(ctx, y, h) {
   if(plan&&Number.isFinite(plan.start)) {
     const remain=Math.max(0,plan.start+plan.minutes*60000-Date.now());
     const end=plan.end;
-    text(end?`已结束 · 00:00:00`:fmtClock(remain),LW/2,h-234,40,'#d63b3b',true,'center');
-    text(running?'计时按手机时间计算，退出游戏也会继续计时':end&&end-plan.start<plan.minutes*60000?'已提前结束，按实际运动时长折算':'倒计时已完成，可以打卡',LW/2,h-204,FS.cap,B.dim,false,'center');
+    text(end?`已结束 · 00:00:00`:fmtClock(remain),LW/2,h-308,40,'#d63b3b',true,'center');
+    text(running?'计时按手机时间计算，退出游戏也会继续计时':end&&end-plan.start<plan.minutes*60000?'已提前结束，按实际运动时长折算':'倒计时已完成，可以打卡',LW/2,h-276,FS.cap,B.dim,false,'center');
   } else {
     // 未锁定计划时，用一行状态摘要填充中部留白
-    const summaryY=(392+(h-126))/2;
+    const summaryY=(392+(h-198))/2;
     rect(36,summaryY-22,LW-72,44,R.md,'#f7f1e5');
     text(`今日已打卡 ${done} / ${C.EXERCISE_LIMIT} 次 · 计划未锁定`,LW/2,summaryY,FS.sub,B.dim,false,'center');
   }
-  // 打卡按钮固定到底部说明上方（间距 12）
-  button(choosingPhoto?'正在选择照片…':left===0?'今日打卡次数已用完':running?'倒计时中…':'选择照片并打卡',36,h-126,LW-72,BTN.md,ready&&!choosingPhoto&&day&&left>0?()=>show('photoRules'):null,ready&&left>0?'subtle':'disabled');
-  if(running) button('提前结束运动',36,h-180,LW-72,BTN.md,()=>show('exerciseStop'),'outline');
-  wrap(exerciseMessage||(simulationHome?(day?(left>0?`模拟打卡每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；补充步数计入模拟任务。`:'今日模拟打卡次数已用完。'):'模拟赛季未开始或不在赛季内，请先在开发模拟设置中开始模拟赛季。'):!current.season.id?'赛季未配置，请先配置并同步微信运动后再打卡。':!day?'当前不在赛季内，无法打卡。':left>0?`每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；未结束的计时跨日仍保持锁定。`:'今日打卡次数已用完。'),36,h-62,LW-72,18,B.pink,FS.sub);
+  // 底部自上而下：打卡按钮 → 说明文案 → 「打卡记录」白色长按钮（贴底 20）
+  button(choosingPhoto?'正在选择照片…':left===0?'今日打卡次数已用完':running?'倒计时中…':'选择照片并打卡',36,h-198,LW-72,BTN.md,ready&&!choosingPhoto&&day&&left>0?()=>show('photoRules'):null,ready&&left>0?'subtle':'disabled');
+  if(running) button('提前结束运动',36,h-258,LW-72,BTN.md,()=>show('exerciseStop'),'outline');
+  wrap(exerciseMessage||(simulationHome?(day?(left>0?`模拟打卡每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；补充步数计入模拟任务。`:'今日模拟打卡次数已用完。'):'模拟赛季未开始或不在赛季内，请先在开发模拟设置中开始模拟赛季。'):!current.season.id?'赛季未配置，请先配置并同步微信运动后再打卡。':!day?'当前不在赛季内，无法打卡。':left>0?`每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；未结束的计时跨日仍保持锁定。`:'今日打卡次数已用完。'),36,h-128,LW-72,18,B.pink,FS.sub);
+  button('打卡记录',36,h-68,LW-72,BTN.md,()=>{ctx.diaryPhotoId='';show('diary');},'outline');
 }
 function exerciseStop(ctx, y) {
   const { state, text, wrap, button, show, persist, LW } = ctx;
@@ -103,7 +104,7 @@ function photoRules(ctx, y) {
     [early?'运动相关':'本人 + 运动元素',early?'照片里要有运动场景或装备：球场、跑道、器械、瑜伽垫、运动服、汗水等。':'照片里要能看到你本人，并同时出现球场、跑道、器械、瑜伽垫、运动装备等运动场景。'],
     ['现场拍摄原图','用手机相机直接拍摄并保留原始信息；截图、翻拍、网图、修图都会被判为不合格。'],
     ['拍摄时间要对','照片必须带拍摄时间，且落在本次运动时段内；地点信息缺失只提示，不阻断打卡。'],
-    ['一张只能一次','同一张照片不能重复打卡；照片只用于本次审核，不公开、不长期保存。']
+    ['一张只能一次','同一张照片不能重复打卡；原图不公开、不上传，打卡记录里只保留小尺寸缩略图。']
   ];
   let ry=y+100;
   rules.forEach(([title,tip],i)=>{
@@ -139,4 +140,67 @@ function checkinResult(ctx, y, h) {
     button('返回打卡页',36+bw+12,y+h-78,bw,BTN.md,()=>show('exercise'));
   }
 }
-module.exports = { sports, exercise, exerciseStop, photoRules, checkinResult };
+// 打卡记录：每条打卡一行卡片，含运动、时间、地点、缩略图与可编辑的运动心得。
+const DIARY_HINT = '点击写下这次运动的心得体会…';
+function noteHeight(linesOf, note, max) {
+  const lines=linesOf(note||DIARY_HINT,max,FS.cap).length;
+  return Math.max(48,lines*18+24);
+}
+// 弹窗高度跟着记录条数走：记录多时卡片变高并整体滚动，不留被裁掉的半条。
+function diaryHeight(ctx) {
+  const list=ctx.state[ctx.state.mode].diaries||[];
+  const inner=ctx.LW-72-56;
+  let total=92+16;
+  list.forEach(item=>{ total+=96+noteHeight(ctx.linesOf,item.note,inner)+16+12; });
+  return Math.min(3000,Math.max(228,total));
+}
+function diary(ctx, y, h) {
+  const { state, text, rect, wrap, hit, show, linesOf, drawPhoto, LW } = ctx;
+  const list=(state[state.mode].diaries||[]).slice().reverse();
+  text('打卡记录',36,y+34,FS.sheet,B.light,true);
+  text(list.length?`共 ${list.length} 条 · 点照片看大图，点心得栏可书写`:'还没有打卡记录',36,y+66,FS.cap,B.dim);
+  const x=36, w=LW-72, top=y+92;
+  if(!list.length) {
+    rect(x,top,w,120,R.lg,'#f7f1e5');
+    wrap('完成一次运动打卡后，这里会自动生成一条运动日记：运动、时间、地点、照片和你的心得体会。',x+18,top+44,w-36,20,B.dim,FS.sub);
+    return;
+  }
+  let cy=top;
+  list.forEach(item=>{
+    const noteH=noteHeight(linesOf,item.note,w-56), cardH=96+noteH+16;
+    rect(x,cy,w,cardH,R.lg,B.panel,B.line);
+    text(`${item.sport} · ${item.minutes} 分钟`,x+16,cy+28,FS.h3,B.light,true);
+    text(P.formatStamp(item.at),x+16,cy+50,FS.cap,B.dim);
+    text(`地点 · ${(item.place||'未记录').slice(0,22)}`,x+16,cy+72,FS.cap,B.dim);
+    const px=x+w-16-76, py=cy+16;
+    if(item.photo) {
+      if(!drawPhoto(item.photo,px,py,76,76,R.md)) {
+        rect(px,py,76,76,R.md,'#efe2cd');
+        text('加载中',px+38,py+38,FS.cap,B.dim,false,'center');
+      }
+      hit(px,py,76,76,()=>{ctx.diaryPhotoId=item.id;show('diaryPhoto');});
+    } else {
+      rect(px,py,76,76,R.md,'#f7f1e5');
+      text('无照片',px+38,py+38,FS.cap,B.faint,false,'center');
+    }
+    rect(x+16,cy+96,w-32,noteH,R.md,B.honey,'#efe2cd');
+    wrap(item.note||DIARY_HINT,x+28,cy+96+22,w-56,18,item.note?B.light:B.faint,FS.cap);
+    hit(x+16,cy+96,w-32,noteH,()=>ctx.editDiaryNote(item.id,cy+96));
+    cy+=cardH+12;
+  });
+}
+// 点击缩略图看大图：等比完整显示，点图片区域返回记录列表。
+function diaryPhoto(ctx, y, h) {
+  const { state, text, rect, wrap, hit, show, drawPhoto, LW } = ctx;
+  const item=(state[state.mode].diaries||[]).find(entry=>entry.id===ctx.diaryPhotoId);
+  text('打卡照片',36,y+34,FS.sheet,B.light,true);
+  if(!item || !item.photo) { wrap('这条记录没有保存照片。',36,y+84,LW-72,20,B.dim,FS.body); return; }
+  text(`${P.formatStamp(item.at)} · ${item.sport} ${item.minutes} 分钟`,36,y+66,FS.cap,B.dim);
+  const bw=LW-72, bh=h-150;
+  rect(36,y+84,bw,bh,R.lg,'#efe2cd');
+  if(!drawPhoto(item.photo,36,y+84,bw,bh))
+    text('照片加载中…',LW/2,y+84+bh/2,FS.sub,B.dim,false,'center');
+  text(`地点 · ${(item.place||'未记录').slice(0,22)}`,36,y+h-50,FS.cap,B.dim);
+  hit(36,y+84,bw,bh,()=>show('diary'));
+}
+module.exports = { sports, exercise, exerciseStop, photoRules, checkinResult, diary, diaryPhoto, diaryHeight };

@@ -29,7 +29,13 @@ const roster = makeRoster({
     ? wx.createOffscreenCanvas({type:'2d',width,height}) : wx.createCanvas()
 });
 // 开发者模式：ui.mount 默认开启（DEV_MODE_DEFAULT），上线前删除 ui.js 中标注的开发模式代码
-const app=mount({canvas,wx,roster,...windowMetrics(),raf,stepEndpoint,competitionEndpoint,photoReviewEndpoint,rewardedAdUnitId});
+const shareGame=()=>{
+  if(typeof wx.shareAppMessage==='function') {
+    try { wx.shareAppMessage({title:'十二生肖 · 十五日竞速，快来一起运动吧！'}); return; } catch (_) {}
+  }
+  if(typeof wx.showModal==='function') wx.showModal({title:'分享游戏',content:'请点击右上角菜单，选择分享给朋友或分享到朋友圈（以微信提供的选项为准）。',showCancel:false});
+};
+const app=mount({canvas,wx,roster,...windowMetrics(),raf,stepEndpoint,competitionEndpoint,photoReviewEndpoint,rewardedAdUnitId,shareGame});
 if(typeof wx.onWindowResize==='function')wx.onWindowResize(event=>app.resize(windowMetrics(event?.size??event)));
 let tracking = false, finger;
 const touches = event => Array.from(event.changedTouches || []);

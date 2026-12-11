@@ -31,8 +31,13 @@ function loginView(ctx, now) {
     ellipse(g,item.x,item.y+item.size*.42,item.size*.2,item.size*.06,'#5c45280f');
     draw(item.x,item.y,item.size,item.animal,now,'original');
   });
-  button('开始运动',(LW-170)/2,buttonY,170,BTN.lg,()=>go(state.adopted?'home':'welcome'),'primary',21);
-  text('快点行动起来，运动使人快乐！',LW/2,Math.min(H-16,buttonY+BTN.lg+20),FS.sub,B.dim,true,'center');
+  // 按钮与下方提示文字等宽，视觉上成一条整体
+  const tip='快点行动起来，运动使人快乐！';
+  g.font='bold '+FS.sub+'px '+fontFamily;
+  const tipWidth=Math.ceil(g.measureText(tip).width);
+  const buttonWidth=Math.max(170,Math.min(LW-48,tipWidth));
+  button('开始运动',(LW-buttonWidth)/2,buttonY,buttonWidth,BTN.lg,()=>go(state.adopted?'home':'welcome'),'primary',21);
+  text(tip,LW/2,Math.min(H-16,buttonY+BTN.lg+20),FS.sub,B.dim,true,'center');
 }
 function welcome(ctx, now) {
   const { g, H, text, draw, button, startDraft, LW } = ctx;

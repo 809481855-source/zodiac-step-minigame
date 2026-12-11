@@ -18,6 +18,7 @@ const { reviewPhoto } = require('./photo-review');
 const { sprite, ellipse, diamond, polygon } = require('./art');
 const { W, KEY, NAV, B, R, FS, BTN, num, trackPreview } = require('./ui-kit');
 const home = require('./ui-home');
+const exerciseSheet = require('./ui-exercise');
 const onboarding = require('./ui-onboarding');
 const event = require('./ui-event');
 const race = require('./ui-race');
@@ -32,7 +33,7 @@ const overlays = require('./ui-overlays');
 全部标记均以“开发者模式”注释开头，可直接搜索定位。 */
 const DEV_MODE_DEFAULT = true;
 const clamp = (n,a=0,b=1) => Math.max(a,Math.min(b,n));
-function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, stepEndpoint, competitionEndpoint, photoReviewEndpoint, rewardedAdUnitId, roster, intro, devMode = DEV_MODE_DEFAULT, storageNotice = () => '', onFrame, createAudioContext }) {
+function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, stepEndpoint, competitionEndpoint, photoReviewEndpoint, rewardedAdUnitId, roster, intro, devMode = DEV_MODE_DEFAULT, storageNotice = () => '', onFrame, createAudioContext, shareGame = () => {} }) {
 const telemetry=createTelemetry(wx);
 try { telemetry.install(typeof globalThis==='object'?globalThis:null); } catch (_) {}
 try { if(typeof wx.onError==='function') wx.onError(res=>telemetry.report('error',res)); } catch (_) {}
@@ -101,7 +102,7 @@ let ad = null;
 let adResult = null;
 let realAdBusy = false;
 let feeding = null;
-let exerciseSport='', exerciseDraft='', exerciseMinutes='30', exerciseMessage='', choosingPhoto=false, checkinResult=null;
+let exerciseSport='', exerciseDraft='', exerciseMinutes='30', exerciseMessage='', choosingPhoto=false, checkinResult=null, diaryPhotoId='';
 const competition=createCompetition(wx,competitionEndpoint);
 const kinds=event.kinds;
 let eventKind='national', events=[], ranking=null, eventMessage='', eventBusy=false, province='', inviteCode='';
@@ -140,10 +141,94 @@ wx.onKeyboardInput?.(input);wx.onKeyboardConfirm?.(done);wx.onKeyboardComplete?.
 const y=244-modalScroll;
 wx.showKeyboard({defaultValue:exerciseMinutes,maxLength:4,multiple:false,confirmType:'done',inputRect:{x:dx+36*scale,y:dy+y*scale,width:(LW-72)*scale,height:44*scale},fail:()=>{done();exerciseMessage='无法打开输入。';}});
 }
+function editDiaryNote(id, fieldTop) {
+if(keyboardOpen || typeof wx.showKeyboard!=='function') return;
+const entry=(state[state.mode].diaries||[]).find(item=>item.id===id);
+if(!entry) return;
+keyboardOpen=true;
+const input=e=>{ if(modal==='diary' && e && typeof e.value==='string') entry.note=e.value.slice(0,C.DIARY_NOTE); };
+const done=e=>{
+input(e);keyboardOpen=false;
+wx.offKeyboardInput?.(input);wx.offKeyboardConfirm?.(done);wx.offKeyboardComplete?.(done);
+persist();
+};
+wx.onKeyboardInput?.(input);wx.onKeyboardConfirm?.(done);wx.onKeyboardComplete?.(done);
+const y=Math.max(12,(H-modalHeight())/2)+fieldTop-modalScroll;
+wx.showKeyboard({defaultValue:entry.note||'',maxLength:C.DIARY_NOTE,multiple:false,confirmType:'done',
+inputRect:{x:dx+52*scale,y:dy+y*scale,width:(LW-104)*scale,height:48*scale},
+fail:()=>{done();}});
+}
 function photoBytes(path) {
 try { if(wx.__pickedBytes) {const bytes=wx.__pickedBytes;wx.__pickedBytes=null;return bytes;} } catch (_) {}
 try { if(typeof wx.getFileSystemManager==='function') return wx.getFileSystemManager().readFileSync(path); } catch (_) {}
 return null;
+}
+const photoCache=new Map();
+function imageFor(url) {
+if(!url) return null;
+const cached=photoCache.get(url);
+if(cached) return cached.ready?cached.img:null;
+let img=null;
+try { img=typeof wx.createImage==='function'?wx.createImage():(typeof Image==='function'?new Image():null); } catch (_) { img=null; }
+if(!img) { photoCache.set(url,{img:null,ready:false}); return null; }
+const record={img,ready:false};
+photoCache.set(url,record);
+img.onload=()=>{record.ready=true;};
+img.onerror=()=>{photoCache.delete(url);};
+try { img.src=url; } catch (_) { photoCache.delete(url); }
+return null;
+}
+function drawPhoto(url,x,y,w,h,r=R.lg) {
+const img=imageFor(url);
+g.save();roundPath(x,y,w,h,r);g.clip();
+g.fillStyle='#efe2cd';g.fillRect(x,y,w,h);
+if(img) {
+const iw=img.width||w, ih=img.height||h, cover=Math.max(w/iw,h/ih);
+g.drawImage(img,x+(w-iw*cover)/2,y+(h-ih*cover)/2,iw*cover,ih*cover);
+}
+g.restore();
+return !!img;
+}
+function saveDiaryPhoto(mode,id,path,bytes) {
+const done=url=>{
+const progress=state[mode];
+const entry=progress && Array.isArray(progress.diaries)?progress.diaries.find(d=>d.id===id):null;
+if(!entry || entry.photo || !url) return;
+entry.photo=url;persist();
+};
+const viaBrowser=()=>{
+if(typeof Blob!=='function' || typeof Image!=='function' || typeof document==='undefined') {done('');return;}
+let url='';
+try {
+url=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
+const img=new Image();
+img.onload=()=>{
+try {
+const fit=Math.min(1,480/Math.max(img.width,img.height));
+const cw=Math.max(1,Math.round(img.width*fit)), ch=Math.max(1,Math.round(img.height*fit));
+const buffer=document.createElement('canvas');
+buffer.width=cw;buffer.height=ch;
+buffer.getContext('2d').drawImage(img,0,0,cw,ch);
+const data=buffer.toDataURL('image/jpeg',.6);
+done(data.length<=120000?data:'');
+} catch (_) { done(''); }
+URL.revokeObjectURL(url);
+};
+img.onerror=()=>{URL.revokeObjectURL(url);done('');};
+img.src=url;
+} catch (_) { if(url) URL.revokeObjectURL(url);done(''); }
+};
+if(wx && typeof wx.compressImage==='function') {
+try {
+wx.compressImage({src:path,quality:25,compressedWidth:480,success:res=>{
+let base64='';
+try { base64=wx.getFileSystemManager().readFileSync((res&&res.tempFilePath)||path,'base64'); } catch (_) {}
+if(typeof base64!=='string' || !base64) {viaBrowser();return;}
+const url='data:image/jpeg;base64,'+base64;
+done(url.length<=120000?url:'');
+},fail:viaBrowser});
+} catch (_) { viaBrowser(); }
+} else viaBrowser();
 }
 function checkinFeedback(ok, message, detail='') {
 choosingPhoto=false;
@@ -180,13 +265,16 @@ const wisdom=(next[mode].training.attributes[C.WISDOM]||0)-((state[mode].trainin
 const snack=C.SNACKS.find(name=>next.snacks[name]>state.snacks[name]);
 const learned=next.skills.length>state.skills.length?next.skills[next.skills.length-1]:null;
 const upgraded=C.ZODIAC.find(animal=>next.qualities[animal]!==state.qualities[animal]);
-state=next;if(simulationHome) simulation.training=state.real.training;persist();
+const entry={id:hash,at:Number.isFinite(meta.time)?meta.time:Date.now(),date,sport:plan.sport,minutes:plan.minutes,
+place:Number.isFinite(meta.lat)&&Number.isFinite(meta.lng)?`${meta.lat.toFixed(4)}, ${meta.lng.toFixed(4)}`:'',photo:'',note:''};
+state=C.addDiary(next,mode,entry);if(simulationHome) simulation.training=state.real.training;persist();
+saveDiaryPhoto(mode,hash,path,bytes);
 const rewards=[];
 if(wisdom>0) rewards.push(`智慧 +${wisdom}`);
 if(snack) rewards.push(`${snack} ×1`);
 if(learned) rewards.push(`习得${learned}`);
 if(upgraded) rewards.push(`${upgraded} 提升至 ${state.qualities[upgraded]}`);
-const detail=[`拍摄时间：${check.stamp}`,rewards.length?`奖励：${rewards.join('、')}`:'',`审核：${review}`,check.note].filter(Boolean).join('\n');
+const detail=[`拍摄时间：${check.stamp}`,rewards.length?`奖励：${rewards.join('、')}`:'',`审核：${review}`,check.note,'记录：已写入打卡记录，可补充心得。'].filter(Boolean).join('\n');
 checkinFeedback(true,`打卡完成，补充步数 +${num(added)} 已计入`,detail);
 };
 const early=Number.isFinite(plan.start) && Number.isFinite(plan.end) && plan.end-plan.start<plan.minutes*60000;
@@ -275,6 +363,15 @@ hit(x,y,w,h,click);
 }
 function closeButton(x,y,w,h,click,ink=B.light) {
 text('×',x+w/2,y+h/2+1,Math.round(Math.min(w,h)*.58),ink,true,'center');
+hit(x,y,w,h,click);
+}
+function backButton(x,y,w,h,click,ink=B.light) {
+const cx=x+w/2, cy=y+h/2+1, s=Math.min(w,h)*.26;
+g.save();g.strokeStyle=ink;g.lineWidth=Math.max(2,Math.round(Math.min(w,h)*.075));g.lineCap='round';g.lineJoin='round';
+g.beginPath();
+g.moveTo(cx+s,cy);g.lineTo(cx-s,cy);
+g.moveTo(cx-s+s*.72,cy-s*.72);g.lineTo(cx-s,cy);g.lineTo(cx-s+s*.72,cy+s*.72);
+g.stroke();g.restore();
 hit(x,y,w,h,click);
 }
 function slider(x,y,w,value,onChange) {
@@ -461,7 +558,8 @@ const lines=Math.max(1,linesOf(message,LW-72,FS.body).length);
 const detail=checkinResult&&checkinResult.detail?linesOf(checkinResult.detail,LW-72,FS.cap).length:0;
 return Math.min(Math.max(250,H-24),200+22*lines+18*detail);
 }
-return ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:496,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,photoRules:570,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
+if(modal==='diary') return exerciseSheet.diaryHeight(ctx);
+return ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:496,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:760,exerciseStop:300,photoRules:570,diaryPhoto:Math.min(560,Math.max(360,H-160)),lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
 };
 function contentHeight() {
 if(page==='welcome') return Math.max(40,Math.min(102,H*.12))+630;
@@ -559,10 +657,10 @@ const target=hits.slice().reverse().find(h=>vx>=h.x&&vx<=h.x+h.w&&vy>=h.y&&vy<=h
 if(target) { hits=[];sound.play('click');target.click(); }
 }
 const ctx = {
-wx, g, sound, audio, competition, simulation, introAnimals, rewardedAdUnitId, storageNotice, stepEndpoint, photoReviewEndpoint, kinds, telemetry,
-rect, card, text, rule, hit, button, closeButton, slider, adButton, linesOf, wrap, clip, pill, icon, nav, header, cardHead, heart, bar, animalTiles, draw, choose,
+wx, g, sound, audio, competition, simulation, introAnimals, rewardedAdUnitId, storageNotice, stepEndpoint, photoReviewEndpoint, kinds, telemetry, shareGame,
+rect, card, text, rule, hit, button, closeButton, backButton, slider, adButton, linesOf, wrap, clip, pill, icon, nav, header, cardHead, heart, bar, animalTiles, draw, choose,
 show, go, persist, active, currentTraining, currentAttributes, skinText, startDraft, preview, cancelPreview, adopt, clearBirth,
-startRace, finishRace, practiceSnapshot, sync, editMinutes, photoExercise, editName, modalHeight, saveAudio, saveSimulation, pauseSimulation,
+startRace, finishRace, practiceSnapshot, sync, editMinutes, photoExercise, editName, editDiaryNote, drawPhoto, modalHeight, saveAudio, saveSimulation, pauseSimulation,
 eventAction, loadEvents, eventInput,
 get fontFamily() { return fontFamily; },
 get LW() { return LW; },
@@ -623,6 +721,7 @@ get exerciseMinutes() { return exerciseMinutes; }, set exerciseMinutes(v) { exer
 get exerciseMessage() { return exerciseMessage; }, set exerciseMessage(v) { exerciseMessage = v; },
 get choosingPhoto() { return choosingPhoto; }, set choosingPhoto(v) { choosingPhoto = v; },
 get checkinResult() { return checkinResult; }, set checkinResult(v) { checkinResult = v; },
+get diaryPhotoId() { return diaryPhotoId; }, set diaryPhotoId(v) { diaryPhotoId = v; },
 get eventKind() { return eventKind; }, set eventKind(v) { eventKind = v; },
 get events() { return events; }, set events(v) { events = v; },
 get ranking() { return ranking; }, set ranking(v) { ranking = v; },
@@ -770,6 +869,8 @@ g.font='bold '+nameSize+'px '+fontFamily;
 const nameW=g.measureText(state.name).width, left=Math.round((LW-(nameW+12+70))/2);
 text(state.name,left,nameY,nameSize,B.light,true);
 pill(quality,left+nameW+12,nameY-12,70,qualityStyle[0],qualityStyle[1]);
+pill('分享',left+nameW+90,nameY-12,70,'#000000','#ffffff');
+hit(left+nameW+90,nameY-22,70,44,()=>ctx.shareGame());
 }
 const sy=318+grow;
 card(13,sy,LW-26,163+noteExtra(ctx));
@@ -930,8 +1031,12 @@ return { animal, x:LW/2+Math.cos(angle)*radius, y:cy+Math.sin(angle)*radius-hop*
 ellipse(g,item.x,item.y+item.size*.42,item.size*.2,item.size*.06,'#5c45280f');
 draw(item.x,item.y,item.size,item.animal,now,'original');
 });
-button('开始运动',(LW-170)/2,buttonY,170,BTN.lg,()=>go(state.adopted?'home':'welcome'),'primary',21);
-text('快点行动起来，运动使人快乐！',LW/2,Math.min(H-16,buttonY+BTN.lg+20),FS.sub,B.dim,true,'center');
+const tip='快点行动起来，运动使人快乐！';
+g.font='bold '+FS.sub+'px '+fontFamily;
+const tipWidth=Math.ceil(g.measureText(tip).width);
+const buttonWidth=Math.max(170,Math.min(LW-48,tipWidth));
+button('开始运动',(LW-buttonWidth)/2,buttonY,buttonWidth,BTN.lg,()=>go(state.adopted?'home':'welcome'),'primary',21);
+text(tip,LW/2,Math.min(H-16,buttonY+BTN.lg+20),FS.sub,B.dim,true,'center');
 }
 function welcome(ctx, now) {
 const { g, H, text, draw, button, startDraft, LW } = ctx;
@@ -1548,7 +1653,7 @@ const { H, g, modal, rect, card, clip, text, wrap, button, closeButton, show, hi
 ctx.hits=[];
 if(modal==='sports') { exercise.sports(ctx); return; }
 if(modal!=='exercise') rect(0,0,LW,H,0,'#3b31263d');
-const h=modal==='exercise'?Math.max(H,660):ctx.modalHeight(), y=modal==='exercise'?0:Math.max(12,(H-h)/2);
+const h=modal==='exercise'?Math.max(H,760):ctx.modalHeight(), y=modal==='exercise'?0:Math.max(12,(H-h)/2);
 g.save();clip(0,H);g.translate(0,-ctx.modalScroll);
 ctx.hitOffset=ctx.modalScroll;ctx.hitLimit=H;
 if(modal==='exercise') rect(0,0,LW,h,0,B.bg);
@@ -1563,6 +1668,8 @@ if(modal==='exercise') exercise.exercise(ctx,y,h);
 else if(modal==='exerciseStop') exercise.exerciseStop(ctx,y);
 else if(modal==='photoRules') exercise.photoRules(ctx,y);
 else if(modal==='checkinResult') exercise.checkinResult(ctx,y,h);
+else if(modal==='diary') exercise.diary(ctx,y,h);
+else if(modal==='diaryPhoto') exercise.diaryPhoto(ctx,y,h);
 else if(modal==='adResult') growth.adResultPage(ctx,y);
 else if(modal==='snacks') growth.snacks(ctx,y);
 else if(modal==='snackHelp') growth.snackHelp(ctx,y);
@@ -1793,7 +1900,7 @@ rect(0,0,LW,H,0,B.bg);
 g.save();g.globalAlpha=.5;ellipse(g,LW-42,4,72,72,B.blush);g.restore();
 text('选择运动项目',24,58,27,B.light,true);
 text('选好项目后设置时长，打卡可领点心与属性',24,86,FS.sub,B.dim);
-button('返回',LW-102,22,78,BTN.md,()=>show('exercise'),'subtle');
+ctx.backButton(LW-84,10,44,44,()=>show('exercise'));
 g.save();clip(top,end-top);g.translate(0,-modalScroll);
 ctx.hitOffset=modalScroll;ctx.hitLimit=end;
 C.SPORTS.forEach((sport,i)=>{
@@ -1819,7 +1926,7 @@ const progress=state[state.mode], exercise=progress.exercise, plan=exercise.plan
 const current=active(), day=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
 const done=day?(exercise.counts||{})[day]||0:0, left=Math.max(0,C.EXERCISE_LIMIT-done);
 text('运动定制计划',36,y+32,FS.sheet,B.light,true);
-wrap(simulationHome?'开发模拟：照片只做本地校验（拍摄时间+去重），不上传、不保存。':ctx.photoReviewEndpoint?'照片要同时出现本人与运动元素，AI 审核通过才发奖；照片仅用于本次审核，不保存。':'照片要同时出现本人与运动元素；未配置审核服务时只检查照片是否带拍摄时间并防止重复用图，照片不保存。',36,y+68,LW-72,19,B.dim,FS.sub);
+wrap(simulationHome?'开发模拟：照片只做本地校验（拍摄时间+去重），不上传原图；打卡记录里会留一张小尺寸缩略图。':ctx.photoReviewEndpoint?'照片要同时出现本人与运动元素，AI 审核通过才发奖；原图仅用于本次审核，打卡记录里只留小尺寸缩略图。':'照片要同时出现本人与运动元素；未配置审核服务时只检查照片是否带拍摄时间并防止重复用图，打卡记录里只留小尺寸缩略图。',36,y+68,LW-72,19,B.dim,FS.sub);
 text(plan?`已锁定：${plan.sport} · ${plan.minutes} 分钟`:'运动项目',36,y+132,FS.body,B.light,true);
 text(`今日 ${done}/${C.EXERCISE_LIMIT} 次`,LW-36,y+132,FS.sub,left>0?B.pink:B.dim,true,'right');
 button(plan?plan.sport:exerciseSport||'选择运动项目',36,y+152,LW-72,BTN.md,!plan?()=>{ctx.exerciseDraft=exerciseSport;show('sports');}:null,plan?'disabled':'outline');
@@ -1844,16 +1951,17 @@ const ready=!!plan&&!running;
 if(plan&&Number.isFinite(plan.start)) {
 const remain=Math.max(0,plan.start+plan.minutes*60000-Date.now());
 const end=plan.end;
-text(end?`已结束 · 00:00:00`:fmtClock(remain),LW/2,h-234,40,'#d63b3b',true,'center');
-text(running?'计时按手机时间计算，退出游戏也会继续计时':end&&end-plan.start<plan.minutes*60000?'已提前结束，按实际运动时长折算':'倒计时已完成，可以打卡',LW/2,h-204,FS.cap,B.dim,false,'center');
+text(end?`已结束 · 00:00:00`:fmtClock(remain),LW/2,h-308,40,'#d63b3b',true,'center');
+text(running?'计时按手机时间计算，退出游戏也会继续计时':end&&end-plan.start<plan.minutes*60000?'已提前结束，按实际运动时长折算':'倒计时已完成，可以打卡',LW/2,h-276,FS.cap,B.dim,false,'center');
 } else {
-const summaryY=(392+(h-126))/2;
+const summaryY=(392+(h-198))/2;
 rect(36,summaryY-22,LW-72,44,R.md,'#f7f1e5');
 text(`今日已打卡 ${done} / ${C.EXERCISE_LIMIT} 次 · 计划未锁定`,LW/2,summaryY,FS.sub,B.dim,false,'center');
 }
-button(choosingPhoto?'正在选择照片…':left===0?'今日打卡次数已用完':running?'倒计时中…':'选择照片并打卡',36,h-126,LW-72,BTN.md,ready&&!choosingPhoto&&day&&left>0?()=>show('photoRules'):null,ready&&left>0?'subtle':'disabled');
-if(running) button('提前结束运动',36,h-180,LW-72,BTN.md,()=>show('exerciseStop'),'outline');
-wrap(exerciseMessage||(simulationHome?(day?(left>0?`模拟打卡每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；补充步数计入模拟任务。`:'今日模拟打卡次数已用完。'):'模拟赛季未开始或不在赛季内，请先在开发模拟设置中开始模拟赛季。'):!current.season.id?'赛季未配置，请先配置并同步微信运动后再打卡。':!day?'当前不在赛季内，无法打卡。':left>0?`每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；未结束的计时跨日仍保持锁定。`:'今日打卡次数已用完。'),36,h-62,LW-72,18,B.pink,FS.sub);
+button(choosingPhoto?'正在选择照片…':left===0?'今日打卡次数已用完':running?'倒计时中…':'选择照片并打卡',36,h-198,LW-72,BTN.md,ready&&!choosingPhoto&&day&&left>0?()=>show('photoRules'):null,ready&&left>0?'subtle':'disabled');
+if(running) button('提前结束运动',36,h-258,LW-72,BTN.md,()=>show('exerciseStop'),'outline');
+wrap(exerciseMessage||(simulationHome?(day?(left>0?`模拟打卡每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；补充步数计入模拟任务。`:'今日模拟打卡次数已用完。'):'模拟赛季未开始或不在赛季内，请先在开发模拟设置中开始模拟赛季。'):!current.season.id?'赛季未配置，请先配置并同步微信运动后再打卡。':!day?'当前不在赛季内，无法打卡。':left>0?`每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；未结束的计时跨日仍保持锁定。`:'今日打卡次数已用完。'),36,h-128,LW-72,18,B.pink,FS.sub);
+button('打卡记录',36,h-68,LW-72,BTN.md,()=>{ctx.diaryPhotoId='';show('diary');},'outline');
 }
 function exerciseStop(ctx, y) {
 const { state, text, wrap, button, show, persist, LW } = ctx;
@@ -1880,7 +1988,7 @@ const rules=[
 [early?'运动相关':'本人 + 运动元素',early?'照片里要有运动场景或装备：球场、跑道、器械、瑜伽垫、运动服、汗水等。':'照片里要能看到你本人，并同时出现球场、跑道、器械、瑜伽垫、运动装备等运动场景。'],
 ['现场拍摄原图','用手机相机直接拍摄并保留原始信息；截图、翻拍、网图、修图都会被判为不合格。'],
 ['拍摄时间要对','照片必须带拍摄时间，且落在本次运动时段内；地点信息缺失只提示，不阻断打卡。'],
-['一张只能一次','同一张照片不能重复打卡；照片只用于本次审核，不公开、不长期保存。']
+['一张只能一次','同一张照片不能重复打卡；原图不公开、不上传，打卡记录里只保留小尺寸缩略图。']
 ];
 let ry=y+100;
 rules.forEach(([title,tip],i)=>{
@@ -1915,7 +2023,67 @@ button('重新选择照片',36,y+h-78,bw,BTN.md,()=>{ctx.exerciseMessage='';show
 button('返回打卡页',36+bw+12,y+h-78,bw,BTN.md,()=>show('exercise'));
 }
 }
-module.exports = { sports, exercise, exerciseStop, photoRules, checkinResult };
+const DIARY_HINT = '点击写下这次运动的心得体会…';
+function noteHeight(linesOf, note, max) {
+const lines=linesOf(note||DIARY_HINT,max,FS.cap).length;
+return Math.max(48,lines*18+24);
+}
+function diaryHeight(ctx) {
+const list=ctx.state[ctx.state.mode].diaries||[];
+const inner=ctx.LW-72-56;
+let total=92+16;
+list.forEach(item=>{ total+=96+noteHeight(ctx.linesOf,item.note,inner)+16+12; });
+return Math.min(3000,Math.max(228,total));
+}
+function diary(ctx, y, h) {
+const { state, text, rect, wrap, hit, show, linesOf, drawPhoto, LW } = ctx;
+const list=(state[state.mode].diaries||[]).slice().reverse();
+text('打卡记录',36,y+34,FS.sheet,B.light,true);
+text(list.length?`共 ${list.length} 条 · 点照片看大图，点心得栏可书写`:'还没有打卡记录',36,y+66,FS.cap,B.dim);
+const x=36, w=LW-72, top=y+92;
+if(!list.length) {
+rect(x,top,w,120,R.lg,'#f7f1e5');
+wrap('完成一次运动打卡后，这里会自动生成一条运动日记：运动、时间、地点、照片和你的心得体会。',x+18,top+44,w-36,20,B.dim,FS.sub);
+return;
+}
+let cy=top;
+list.forEach(item=>{
+const noteH=noteHeight(linesOf,item.note,w-56), cardH=96+noteH+16;
+rect(x,cy,w,cardH,R.lg,B.panel,B.line);
+text(`${item.sport} · ${item.minutes} 分钟`,x+16,cy+28,FS.h3,B.light,true);
+text(P.formatStamp(item.at),x+16,cy+50,FS.cap,B.dim);
+text(`地点 · ${(item.place||'未记录').slice(0,22)}`,x+16,cy+72,FS.cap,B.dim);
+const px=x+w-16-76, py=cy+16;
+if(item.photo) {
+if(!drawPhoto(item.photo,px,py,76,76,R.md)) {
+rect(px,py,76,76,R.md,'#efe2cd');
+text('加载中',px+38,py+38,FS.cap,B.dim,false,'center');
+}
+hit(px,py,76,76,()=>{ctx.diaryPhotoId=item.id;show('diaryPhoto');});
+} else {
+rect(px,py,76,76,R.md,'#f7f1e5');
+text('无照片',px+38,py+38,FS.cap,B.faint,false,'center');
+}
+rect(x+16,cy+96,w-32,noteH,R.md,B.honey,'#efe2cd');
+wrap(item.note||DIARY_HINT,x+28,cy+96+22,w-56,18,item.note?B.light:B.faint,FS.cap);
+hit(x+16,cy+96,w-32,noteH,()=>ctx.editDiaryNote(item.id,cy+96));
+cy+=cardH+12;
+});
+}
+function diaryPhoto(ctx, y, h) {
+const { state, text, rect, wrap, hit, show, drawPhoto, LW } = ctx;
+const item=(state[state.mode].diaries||[]).find(entry=>entry.id===ctx.diaryPhotoId);
+text('打卡照片',36,y+34,FS.sheet,B.light,true);
+if(!item || !item.photo) { wrap('这条记录没有保存照片。',36,y+84,LW-72,20,B.dim,FS.body); return; }
+text(`${P.formatStamp(item.at)} · ${item.sport} ${item.minutes} 分钟`,36,y+66,FS.cap,B.dim);
+const bw=LW-72, bh=h-150;
+rect(36,y+84,bw,bh,R.lg,'#efe2cd');
+if(!drawPhoto(item.photo,36,y+84,bw,bh))
+text('照片加载中…',LW/2,y+84+bh/2,FS.sub,B.dim,false,'center');
+text(`地点 · ${(item.place||'未记录').slice(0,22)}`,36,y+h-50,FS.cap,B.dim);
+hit(36,y+84,bw,bh,()=>show('diary'));
+}
+module.exports = { sports, exercise, exerciseStop, photoRules, checkinResult, diary, diaryPhoto, diaryHeight };
 },
 './ui-growth': (module, require) => {
 const C = require('./core');
@@ -2064,6 +2232,7 @@ firstYear: time.firstYear, lastYear: time.lastYear, DAY: time.DAY, BEIJING: time
 dateMs: time.dateMs, bjDay: time.bjDay, dayPlus: time.dayPlus, seasonDay: time.seasonDay, validDay: time.validDay,
 zodiacByBirth: time.zodiacByBirth, birthMonth: time.birthMonth, qi: time.qi, stage: time.stage,
 SPORTS: progress.SPORTS, AD_LIMIT: progress.AD_LIMIT, AD_STEPS: progress.AD_STEPS, EXERCISE_LIMIT: progress.EXERCISE_LIMIT,
+DIARY_LIMIT: progress.DIARY_LIMIT, DIARY_NOTE: progress.DIARY_NOTE, addDiary: progress.addDiary, cleanDiaries: progress.cleanDiaries,
 exerciseWisdom: progress.exerciseWisdom, settleExercise: progress.settleExercise, qualityProbabilities: progress.qualityProbabilities, completeExercise: progress.completeExercise, adReward: progress.adReward,
 rewardDays: progress.rewardDays, dailyGoal: progress.dailyGoal, training: progress.training, allocate: progress.allocate,
 FIELDS: race.FIELDS, START_WINDOW: race.START_WINDOW, fieldSize: race.fieldSize, sprintPace: race.sprintPace,
@@ -2180,6 +2349,32 @@ const AD_STEPS = 500;
 const EXERCISE_LIMIT = 10;
 const PHOTO_LIMIT = 60;
 const SPORTS = ['篮球','羽毛球','足球','乒乓球','游泳','跑步','快走','骑行','跳绳','瑜伽','健身操','力量训练','爬山','网球','排球','舞蹈','滑冰','徒步'];
+const DIARY_LIMIT = 30;
+const DIARY_NOTE = 200;
+const DIARY_PLACE = 40;
+const DIARY_PHOTO = 120000;
+const DIARY_BUDGET = 900000;
+function cleanDiaries(value) {
+if(!Array.isArray(value)) return [];
+const list=value.filter(item=>item && typeof item==='object' &&
+typeof item.id==='string' && /^[a-f0-9]{16}$/.test(item.id) &&
+Number.isFinite(item.at) && typeof item.date==='string' &&
+SPORTS.includes(item.sport) && Number.isInteger(item.minutes) && item.minutes>=1 && item.minutes<=1440
+).map(item=>({
+id:item.id, at:item.at, date:item.date, sport:item.sport, minutes:item.minutes,
+place:typeof item.place==='string'?item.place.slice(0,DIARY_PLACE):'',
+photo:typeof item.photo==='string' && item.photo.length<=DIARY_PHOTO && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(item.photo)?item.photo:'',
+note:typeof item.note==='string'?item.note.slice(0,DIARY_NOTE):''
+})).slice(-DIARY_LIMIT);
+let total=list.reduce((sum,item)=>sum+(item.photo?item.photo.length:0),0);
+for(let i=0;i<list.length && total>DIARY_BUDGET;i++) if(list[i].photo) {total-=list[i].photo.length;list[i]={...list[i],photo:''};}
+return list;
+}
+function addDiary(state, mode, entry) {
+const progress=state && state[mode];
+if(!progress || !entry) return state;
+return {...state,[mode]:{...progress,diaries:cleanDiaries([...(progress.diaries||[]),entry])}};
+}
 function cleanPhotos(value) {
 if(!Array.isArray(value)) return [];
 const hashes=value.filter(hash=>typeof hash==='string' && /^[a-f0-9]{16}$/.test(hash));
@@ -2315,7 +2510,7 @@ if(!pool.length || !Number.isFinite(roll) || roll>=SKIN_AD_CHANCE) return result
 const skin=pool[Math.min(pool.length-1,Math.floor(roll*pool.length))];
 return {...result,state:grantSkin(result.state,skin),skin};
 }
-module.exports = { SPORTS, AD_LIMIT, AD_STEPS, EXERCISE_LIMIT, exerciseData, exerciseSteps, exerciseWisdom, settleExercise, completeExercise,
+module.exports = { SPORTS, AD_LIMIT, AD_STEPS, EXERCISE_LIMIT, DIARY_LIMIT, DIARY_NOTE, exerciseData, cleanDiaries, addDiary, exerciseSteps, exerciseWisdom, settleExercise, completeExercise,
 qualityProbabilities, grantPool, adReward, rewardDays, cleanBonus, cleanAdCounts, dailyGoal, training, allocate };
 },
 './core-race': (module, require) => {
@@ -2512,7 +2707,7 @@ module.exports = { FIELDS, START_WINDOW, fieldSize, sprintPace, snapshot, standa
 './core-state': (module, require) => {
 const { ZODIAC, QUALITIES, SNACKS, normalizeColor, playerName, snackCount, cleanSkills, cleanSkins, wornSkins, cleanCheckin } = require('./core-data');
 const { SEASON_DAYS, DEMO, dateMs, dayPlus, seasonDay, validDay, qi, stage } = require('./core-time');
-const { exerciseData, cleanBonus, cleanAdCounts, training, rewardDays } = require('./core-progress');
+const { exerciseData, cleanBonus, cleanAdCounts, training, rewardDays, cleanDiaries } = require('./core-progress');
 const { fieldSize } = require('./core-race');
 function mergeSync(days, season, sync) {
 if (!season || !sync || sync.seasonId !== season.id || !validDay(seasonDay(sync.date, season.start)) || !Number.isSafeInteger(sync.steps) || sync.steps < 0) return days;
@@ -2531,7 +2726,7 @@ const s = value && value.version === 1 ? value : {};
 const cleanDays = (days, season) => Object.keys(days || {}).reduce((acc, date) => mergeSync(acc, season, { seasonId: season.id, date, steps: days[date] }), {});
 const real = s.real && typeof s.real.id === 'string' && Number.isFinite(dateMs(s.real.start)) && typeof s.real.account === 'string'
 ? { id: s.real.id, start: s.real.start, account: s.real.account, days: cleanDays(s.real.days, s.real) } : null;
-if(real) { real.bonus=cleanBonus(s.real.bonus,real);real.adCounts=cleanAdCounts(s.real.adCounts,real.bonus,real);real.exercise=exerciseData(s.real.exercise,real);real.training=training(s.real.training,rewardDays(rewardDays(real.days,real.exercise.days),real.bonus),real); }
+if(real) { real.bonus=cleanBonus(s.real.bonus,real);real.adCounts=cleanAdCounts(s.real.adCounts,real.bonus,real);real.exercise=exerciseData(s.real.exercise,real);real.diaries=cleanDiaries(s.real.diaries);real.training=training(s.real.training,rewardDays(rewardDays(real.days,real.exercise.days),real.bonus),real); }
 const d = s.demo || {};
 const demoDays=cleanDays(d.days, DEMO);
 const demoBonus=cleanBonus(d.bonus,DEMO);
@@ -2548,7 +2743,7 @@ const animal=ZODIAC.includes(s.animal) ? s.animal : '龙';
 const lineage=Array.isArray(s.lineage)?s.lineage.filter(a=>ZODIAC.includes(a)).slice(-100):s.version===1 && s.adopted!==false?[animal]:[];
 const skins=cleanSkins(s.skins), worn=wornSkins(s.worn,skins);
 return { version: 1, name: playerName(s.name)||animal, animal, color: normalizeColor(s.color), qualities, snacks, fed, lineage, skills:cleanSkills(s.skills), skins, worn, checkin:cleanCheckin(s.checkin), adopted: s.version===1 && s.adopted!==false,
-demo: { today: validDay(d.today) ? d.today : 0, days: demoDays, bonus:demoBonus, adCounts:cleanAdCounts(d.adCounts,demoBonus,DEMO), exercise:demoExercise, training:training(d.training,rewardDays(rewardDays(demoDays,demoExercise.days),demoBonus),DEMO) }, real,
+demo: { today: validDay(d.today) ? d.today : 0, days: demoDays, bonus:demoBonus, adCounts:cleanAdCounts(d.adCounts,demoBonus,DEMO), exercise:demoExercise, diaries:cleanDiaries(d.diaries), training:training(d.training,rewardDays(rewardDays(demoDays,demoExercise.days),demoBonus),DEMO) }, real,
 mode: real && s.mode === 'real' ? 'real' : 'demo',
 replay: { demo: replay(s.replay && s.replay.demo), real: replay(s.replay && s.replay.real) },
 train: cleanChoice(s.train), timing: cleanChoice(s.timing), field: fieldSize(s.field) };
@@ -2558,7 +2753,7 @@ if (!payload || payload.source !== 'wechat' || !/^[A-Za-z0-9_-]{1,64}$/.test(pay
 !/^[a-f0-9]{64}$/.test(payload.account || '') || !validDay(seasonDay(payload.date, payload.start)) ||
 !Number.isSafeInteger(payload.steps) || payload.steps < 0) return state;
 const same = state.real && state.real.id === payload.seasonId && state.real.start === payload.start && state.real.account === payload.account;
-const next = same ? state.real : { id: payload.seasonId, start: payload.start, account: payload.account, days: {}, bonus:{}, adCounts:{} };
+const next = same ? state.real : { id: payload.seasonId, start: payload.start, account: payload.account, days: {}, bonus:{}, adCounts:{}, diaries:[] };
 const days = mergeSync(next.days, next, payload);
 return Object.assign({}, state, {
 mode: 'real', real: Object.assign({}, next, { days, exercise:next.exercise||exerciseData(null,next), training:training(next.training,rewardDays(rewardDays(days,(next.exercise||{}).days),next.bonus),next) }),
@@ -4889,7 +5084,21 @@ function size() {
 const { width, height } = canvas.getBoundingClientRect();
 return {width,height,density:window.devicePixelRatio};
 }
-const app=mount({canvas,wx,roster,...size(),stepEndpoint:'',photoReviewEndpoint:'',
+const shareGame=()=>{
+const url=location.protocol==='http:'||location.protocol==='https:' ? location.origin+location.pathname : '';
+if(!url) { window.alert('离线试玩文件没有可分享的网络链接，请先打开已发布的游戏网页。');return; }
+const copy=()=>{
+const manual=()=>window.prompt('请复制游戏链接分享给朋友：',url);
+if(navigator.clipboard && typeof navigator.clipboard.writeText==='function') {
+try { Promise.resolve(navigator.clipboard.writeText(url)).then(()=>window.alert('游戏链接已复制，可以粘贴分享给朋友。'),manual); } catch (_) { manual(); }
+} else manual();
+};
+if(/MicroMessenger/i.test(navigator.userAgent)) { window.alert('在微信中请点击右上角「···」，选择发送给朋友或分享到朋友圈。');return; }
+if(typeof navigator.share==='function') {
+try { Promise.resolve(navigator.share({title:'十二生肖 · 十五日竞速',text:'快来一起运动吧！',url})).catch(error=>{if(!error || error.name!=='AbortError')copy();}); } catch (_) { copy(); }
+} else copy();
+};
+const app=mount({canvas,wx,roster,...size(),stepEndpoint:'',photoReviewEndpoint:'',shareGame,
 devMode:window.__zodiacDevMode!==false,
 createAudioContext:()=>{const AudioContext=window.AudioContext||window.webkitAudioContext;return AudioContext?new AudioContext():null;},
 storageNotice:()=>storage?'':'本次进度不会写入磁盘，关闭后将丢失。',raf:fn=>requestAnimationFrame(fn)});
@@ -4971,4 +5180,4 @@ if (boot) boot.remove();
 console.error(error);
 }
 })();
-;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="278a7256be"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
+;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="0789e5b6aa"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();

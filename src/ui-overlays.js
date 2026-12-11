@@ -12,7 +12,7 @@ function overlay(ctx) {
   ctx.hits=[];
   if(modal==='sports') { exercise.sports(ctx); return; }
   if(modal!=='exercise') rect(0,0,LW,H,0,'#3b31263d');
-  const h=modal==='exercise'?Math.max(H,660):ctx.modalHeight(), y=modal==='exercise'?0:Math.max(12,(H-h)/2);
+  const h=modal==='exercise'?Math.max(H,760):ctx.modalHeight(), y=modal==='exercise'?0:Math.max(12,(H-h)/2);
   g.save();clip(0,H);g.translate(0,-ctx.modalScroll);
   ctx.hitOffset=ctx.modalScroll;ctx.hitLimit=H;
   if(modal==='exercise') rect(0,0,LW,h,0,B.bg);
@@ -28,6 +28,8 @@ function overlay(ctx) {
   else if(modal==='exerciseStop') exercise.exerciseStop(ctx,y);
   else if(modal==='photoRules') exercise.photoRules(ctx,y);
   else if(modal==='checkinResult') exercise.checkinResult(ctx,y,h);
+  else if(modal==='diary') exercise.diary(ctx,y,h);
+  else if(modal==='diaryPhoto') exercise.diaryPhoto(ctx,y,h);
   else if(modal==='adResult') growth.adResultPage(ctx,y);
   else if(modal==='snacks') growth.snacks(ctx,y);
   else if(modal==='snackHelp') growth.snackHelp(ctx,y);

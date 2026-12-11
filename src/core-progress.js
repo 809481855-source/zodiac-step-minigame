@@ -8,6 +8,34 @@ const AD_STEPS = 500;
 const EXERCISE_LIMIT = 10;
 const PHOTO_LIMIT = 60;
 const SPORTS = ['篮球','羽毛球','足球','乒乓球','游泳','跑步','快走','骑行','跳绳','瑜伽','健身操','力量训练','爬山','网球','排球','舞蹈','滑冰','徒步'];
+// 运动日记：每条打卡记录保留运动、时间、地点、一张缩略图与玩家写的心得。
+// 缩略图存 dataURL 会占本地存储，所以条数、单图与总量都有硬上限，超限先丢最旧的图、保留文字。
+const DIARY_LIMIT = 30;
+const DIARY_NOTE = 200;
+const DIARY_PLACE = 40;
+const DIARY_PHOTO = 120000;
+const DIARY_BUDGET = 900000;
+function cleanDiaries(value) {
+  if(!Array.isArray(value)) return [];
+  const list=value.filter(item=>item && typeof item==='object' &&
+    typeof item.id==='string' && /^[a-f0-9]{16}$/.test(item.id) &&
+    Number.isFinite(item.at) && typeof item.date==='string' &&
+    SPORTS.includes(item.sport) && Number.isInteger(item.minutes) && item.minutes>=1 && item.minutes<=1440
+  ).map(item=>({
+    id:item.id, at:item.at, date:item.date, sport:item.sport, minutes:item.minutes,
+    place:typeof item.place==='string'?item.place.slice(0,DIARY_PLACE):'',
+    photo:typeof item.photo==='string' && item.photo.length<=DIARY_PHOTO && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(item.photo)?item.photo:'',
+    note:typeof item.note==='string'?item.note.slice(0,DIARY_NOTE):''
+  })).slice(-DIARY_LIMIT);
+  let total=list.reduce((sum,item)=>sum+(item.photo?item.photo.length:0),0);
+  for(let i=0;i<list.length && total>DIARY_BUDGET;i++) if(list[i].photo) {total-=list[i].photo.length;list[i]={...list[i],photo:''};}
+  return list;
+}
+function addDiary(state, mode, entry) {
+  const progress=state && state[mode];
+  if(!progress || !entry) return state;
+  return {...state,[mode]:{...progress,diaries:cleanDiaries([...(progress.diaries||[]),entry])}};
+}
 // 照片指纹只保留最近 60 条，用来挡住同一张照片反复打卡。
 function cleanPhotos(value) {
   if(!Array.isArray(value)) return [];
@@ -146,5 +174,5 @@ function adReward(state, mode, date, rand=Math.random) {
   return {...result,state:grantSkin(result.state,skin),skin};
 }
 
-module.exports = { SPORTS, AD_LIMIT, AD_STEPS, EXERCISE_LIMIT, exerciseData, exerciseSteps, exerciseWisdom, settleExercise, completeExercise,
+module.exports = { SPORTS, AD_LIMIT, AD_STEPS, EXERCISE_LIMIT, DIARY_LIMIT, DIARY_NOTE, exerciseData, cleanDiaries, addDiary, exerciseSteps, exerciseWisdom, settleExercise, completeExercise,
   qualityProbabilities, grantPool, adReward, rewardDays, cleanBonus, cleanAdCounts, dailyGoal, training, allocate };

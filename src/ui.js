@@ -13,6 +13,7 @@ const { reviewPhoto } = require('./photo-review');
 const { sprite, ellipse, diamond, polygon } = require('./art');
 const { W, KEY, NAV, B, R, FS, BTN, num, trackPreview } = require('./ui-kit');
 const home = require('./ui-home');
+const exerciseSheet = require('./ui-exercise');
 const onboarding = require('./ui-onboarding');
 const event = require('./ui-event');
 const race = require('./ui-race');
@@ -27,7 +28,7 @@ const overlays = require('./ui-overlays');
    全部标记均以“开发者模式”注释开头，可直接搜索定位。 */
 const DEV_MODE_DEFAULT = true;
 const clamp = (n,a=0,b=1) => Math.max(a,Math.min(b,n));
-function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, stepEndpoint, competitionEndpoint, photoReviewEndpoint, rewardedAdUnitId, roster, intro, devMode = DEV_MODE_DEFAULT, storageNotice = () => '', onFrame, createAudioContext }) {
+function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, stepEndpoint, competitionEndpoint, photoReviewEndpoint, rewardedAdUnitId, roster, intro, devMode = DEV_MODE_DEFAULT, storageNotice = () => '', onFrame, createAudioContext, shareGame = () => {} }) {
   // 错误上报只写本地日志：崩溃排查靠用户手动复制，不上传任何数据。
   const telemetry=createTelemetry(wx);
   try { telemetry.install(typeof globalThis==='object'?globalThis:null); } catch (_) {}
@@ -101,7 +102,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   let adResult = null;
   let realAdBusy = false;
   let feeding = null;
-  let exerciseSport='', exerciseDraft='', exerciseMinutes='30', exerciseMessage='', choosingPhoto=false, checkinResult=null;
+  let exerciseSport='', exerciseDraft='', exerciseMinutes='30', exerciseMessage='', choosingPhoto=false, checkinResult=null, diaryPhotoId='';
   const competition=createCompetition(wx,competitionEndpoint);
   const kinds=event.kinds;
   let eventKind='national', events=[], ranking=null, eventMessage='', eventBusy=false, province='', inviteCode='';
@@ -140,12 +141,102 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     const y=244-modalScroll;
     wx.showKeyboard({defaultValue:exerciseMinutes,maxLength:4,multiple:false,confirmType:'done',inputRect:{x:dx+36*scale,y:dy+y*scale,width:(LW-72)*scale,height:44*scale},fail:()=>{done();exerciseMessage='无法打开输入。';}});
   }
+  // 运动日记：点开某条记录的心得栏就地输入，确认后写回存档。
+  function editDiaryNote(id, fieldTop) {
+    if(keyboardOpen || typeof wx.showKeyboard!=='function') return;
+    const entry=(state[state.mode].diaries||[]).find(item=>item.id===id);
+    if(!entry) return;
+    keyboardOpen=true;
+    const input=e=>{ if(modal==='diary' && e && typeof e.value==='string') entry.note=e.value.slice(0,C.DIARY_NOTE); };
+    const done=e=>{
+      input(e);keyboardOpen=false;
+      wx.offKeyboardInput?.(input);wx.offKeyboardConfirm?.(done);wx.offKeyboardComplete?.(done);
+      persist();
+    };
+    wx.onKeyboardInput?.(input);wx.onKeyboardConfirm?.(done);wx.onKeyboardComplete?.(done);
+    const y=Math.max(12,(H-modalHeight())/2)+fieldTop-modalScroll;
+    wx.showKeyboard({defaultValue:entry.note||'',maxLength:C.DIARY_NOTE,multiple:false,confirmType:'done',
+      inputRect:{x:dx+52*scale,y:dy+y*scale,width:(LW-104)*scale,height:48*scale},
+      fail:()=>{done();}});
+  }
+
   // 优先用浏览器入口读好的字节；微信真机从临时文件同步读取原始 JPEG，才能拿到 EXIF。
   function photoBytes(path) {
     try { if(wx.__pickedBytes) {const bytes=wx.__pickedBytes;wx.__pickedBytes=null;return bytes;} } catch (_) {}
     try { if(typeof wx.getFileSystemManager==='function') return wx.getFileSystemManager().readFileSync(path); } catch (_) {}
     return null;
   }
+  // 打卡缩略图：小尺寸 dataURL 存在本地，用于打卡记录与查看大图；解码结果按 URL 缓存。
+  const photoCache=new Map();
+  function imageFor(url) {
+    if(!url) return null;
+    const cached=photoCache.get(url);
+    if(cached) return cached.ready?cached.img:null;
+    let img=null;
+    try { img=typeof wx.createImage==='function'?wx.createImage():(typeof Image==='function'?new Image():null); } catch (_) { img=null; }
+    if(!img) { photoCache.set(url,{img:null,ready:false}); return null; }
+    const record={img,ready:false};
+    photoCache.set(url,record);
+    img.onload=()=>{record.ready=true;};
+    img.onerror=()=>{photoCache.delete(url);};
+    try { img.src=url; } catch (_) { photoCache.delete(url); }
+    return null;
+  }
+  // 等比裁剪填满圆角框；图片未解码完成时只画底色，下一帧自动补上。
+  function drawPhoto(url,x,y,w,h,r=R.lg) {
+    const img=imageFor(url);
+    g.save();roundPath(x,y,w,h,r);g.clip();
+    g.fillStyle='#efe2cd';g.fillRect(x,y,w,h);
+    if(img) {
+      const iw=img.width||w, ih=img.height||h, cover=Math.max(w/iw,h/ih);
+      g.drawImage(img,x+(w-iw*cover)/2,y+(h-ih*cover)/2,iw*cover,ih*cover);
+    }
+    g.restore();
+    return !!img;
+  }
+  // 缩略图最多 12 万字符（约 90KB），超限宁可不存图，也不让存档撑爆本地存储。
+  function saveDiaryPhoto(mode,id,path,bytes) {
+    const done=url=>{
+      const progress=state[mode];
+      const entry=progress && Array.isArray(progress.diaries)?progress.diaries.find(d=>d.id===id):null;
+      if(!entry || entry.photo || !url) return;
+      entry.photo=url;persist();
+    };
+    const viaBrowser=()=>{
+      if(typeof Blob!=='function' || typeof Image!=='function' || typeof document==='undefined') {done('');return;}
+      let url='';
+      try {
+        url=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
+        const img=new Image();
+        img.onload=()=>{
+          try {
+            const fit=Math.min(1,480/Math.max(img.width,img.height));
+            const cw=Math.max(1,Math.round(img.width*fit)), ch=Math.max(1,Math.round(img.height*fit));
+            const buffer=document.createElement('canvas');
+            buffer.width=cw;buffer.height=ch;
+            buffer.getContext('2d').drawImage(img,0,0,cw,ch);
+            const data=buffer.toDataURL('image/jpeg',.6);
+            done(data.length<=120000?data:'');
+          } catch (_) { done(''); }
+          URL.revokeObjectURL(url);
+        };
+        img.onerror=()=>{URL.revokeObjectURL(url);done('');};
+        img.src=url;
+      } catch (_) { if(url) URL.revokeObjectURL(url);done(''); }
+    };
+    if(wx && typeof wx.compressImage==='function') {
+      try {
+        wx.compressImage({src:path,quality:25,compressedWidth:480,success:res=>{
+          let base64='';
+          try { base64=wx.getFileSystemManager().readFileSync((res&&res.tempFilePath)||path,'base64'); } catch (_) {}
+          if(typeof base64!=='string' || !base64) {viaBrowser();return;}
+          const url='data:image/jpeg;base64,'+base64;
+          done(url.length<=120000?url:'');
+        },fail:viaBrowser});
+      } catch (_) { viaBrowser(); }
+    } else viaBrowser();
+  }
+
   // 每次打卡都给出明确结果弹窗：成功列奖励，失败写清原因，绝不静默。
   function checkinFeedback(ok, message, detail='') {
     choosingPhoto=false;
@@ -182,13 +273,17 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
         const snack=C.SNACKS.find(name=>next.snacks[name]>state.snacks[name]);
         const learned=next.skills.length>state.skills.length?next.skills[next.skills.length-1]:null;
         const upgraded=C.ZODIAC.find(animal=>next.qualities[animal]!==state.qualities[animal]);
-        state=next;if(simulationHome) simulation.training=state.real.training;persist();
+        // 打卡成功即写入一条运动日记：照片缩略图异步补上，心得由玩家之后编辑。
+        const entry={id:hash,at:Number.isFinite(meta.time)?meta.time:Date.now(),date,sport:plan.sport,minutes:plan.minutes,
+          place:Number.isFinite(meta.lat)&&Number.isFinite(meta.lng)?`${meta.lat.toFixed(4)}, ${meta.lng.toFixed(4)}`:'',photo:'',note:''};
+        state=C.addDiary(next,mode,entry);if(simulationHome) simulation.training=state.real.training;persist();
+        saveDiaryPhoto(mode,hash,path,bytes);
         const rewards=[];
         if(wisdom>0) rewards.push(`智慧 +${wisdom}`);
         if(snack) rewards.push(`${snack} ×1`);
         if(learned) rewards.push(`习得${learned}`);
         if(upgraded) rewards.push(`${upgraded} 提升至 ${state.qualities[upgraded]}`);
-        const detail=[`拍摄时间：${check.stamp}`,rewards.length?`奖励：${rewards.join('、')}`:'',`审核：${review}`,check.note].filter(Boolean).join('\n');
+        const detail=[`拍摄时间：${check.stamp}`,rewards.length?`奖励：${rewards.join('、')}`:'',`审核：${review}`,check.note,'记录：已写入打卡记录，可补充心得。'].filter(Boolean).join('\n');
         checkinFeedback(true,`打卡完成，补充步数 +${num(added)} 已计入`,detail);
       };
       const early=Number.isFinite(plan.start) && Number.isFinite(plan.end) && plan.end-plan.start<plan.minutes*60000;
@@ -279,6 +374,16 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   // 全站统一关闭图标：只画一个深色 ×，不带圆底、不写文字
   function closeButton(x,y,w,h,click,ink=B.light) {
     text('×',x+w/2,y+h/2+1,Math.round(Math.min(w,h)*.58),ink,true,'center');
+    hit(x,y,w,h,click);
+  }
+  // 返回图标：与 × 同色的裸箭头，不带圆底
+  function backButton(x,y,w,h,click,ink=B.light) {
+    const cx=x+w/2, cy=y+h/2+1, s=Math.min(w,h)*.26;
+    g.save();g.strokeStyle=ink;g.lineWidth=Math.max(2,Math.round(Math.min(w,h)*.075));g.lineCap='round';g.lineJoin='round';
+    g.beginPath();
+    g.moveTo(cx+s,cy);g.lineTo(cx-s,cy);
+    g.moveTo(cx-s+s*.72,cy-s*.72);g.lineTo(cx-s,cy);g.lineTo(cx-s+s*.72,cy+s*.72);
+    g.stroke();g.restore();
     hit(x,y,w,h,click);
   }
   // 音量滑块：拖动即时生效，松开后保存；点击轨道也会直接跳转
@@ -471,7 +576,8 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       const detail=checkinResult&&checkinResult.detail?linesOf(checkinResult.detail,LW-72,FS.cap).length:0;
       return Math.min(Math.max(250,H-24),200+22*lines+18*detail);
     }
-    return ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:496,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,photoRules:570,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
+    if(modal==='diary') return exerciseSheet.diaryHeight(ctx);
+    return ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:496,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:760,exerciseStop:300,photoRules:570,diaryPhoto:Math.min(560,Math.max(360,H-160)),lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
   };
   function contentHeight() {
     if(page==='welcome') return Math.max(40,Math.min(102,H*.12))+630;
@@ -570,10 +676,10 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   }
   // 页面模块通过 ctx 读写编排器状态，避免把全部页面塞进同一个函数。
   const ctx = {
-    wx, g, sound, audio, competition, simulation, introAnimals, rewardedAdUnitId, storageNotice, stepEndpoint, photoReviewEndpoint, kinds, telemetry,
-    rect, card, text, rule, hit, button, closeButton, slider, adButton, linesOf, wrap, clip, pill, icon, nav, header, cardHead, heart, bar, animalTiles, draw, choose,
+    wx, g, sound, audio, competition, simulation, introAnimals, rewardedAdUnitId, storageNotice, stepEndpoint, photoReviewEndpoint, kinds, telemetry, shareGame,
+    rect, card, text, rule, hit, button, closeButton, backButton, slider, adButton, linesOf, wrap, clip, pill, icon, nav, header, cardHead, heart, bar, animalTiles, draw, choose,
     show, go, persist, active, currentTraining, currentAttributes, skinText, startDraft, preview, cancelPreview, adopt, clearBirth,
-    startRace, finishRace, practiceSnapshot, sync, editMinutes, photoExercise, editName, modalHeight, saveAudio, saveSimulation, pauseSimulation,
+    startRace, finishRace, practiceSnapshot, sync, editMinutes, photoExercise, editName, editDiaryNote, drawPhoto, modalHeight, saveAudio, saveSimulation, pauseSimulation,
     eventAction, loadEvents, eventInput,
     get fontFamily() { return fontFamily; },
     get LW() { return LW; },
@@ -634,6 +740,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     get exerciseMessage() { return exerciseMessage; }, set exerciseMessage(v) { exerciseMessage = v; },
     get choosingPhoto() { return choosingPhoto; }, set choosingPhoto(v) { choosingPhoto = v; },
     get checkinResult() { return checkinResult; }, set checkinResult(v) { checkinResult = v; },
+    get diaryPhotoId() { return diaryPhotoId; }, set diaryPhotoId(v) { diaryPhotoId = v; },
     get eventKind() { return eventKind; }, set eventKind(v) { eventKind = v; },
     get events() { return events; }, set events(v) { events = v; },
     get ranking() { return ranking; }, set ranking(v) { ranking = v; },

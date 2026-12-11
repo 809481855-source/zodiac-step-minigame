@@ -91,7 +91,21 @@ function size() {
   const { width, height } = canvas.getBoundingClientRect();
   return {width,height,density:window.devicePixelRatio};
 }
-const app=mount({canvas,wx,roster,...size(),stepEndpoint:'',photoReviewEndpoint:'',
+const shareGame=()=>{
+  const url=location.protocol==='http:'||location.protocol==='https:' ? location.origin+location.pathname : '';
+  if(!url) { window.alert('离线试玩文件没有可分享的网络链接，请先打开已发布的游戏网页。');return; }
+  const copy=()=>{
+    const manual=()=>window.prompt('请复制游戏链接分享给朋友：',url);
+    if(navigator.clipboard && typeof navigator.clipboard.writeText==='function') {
+      try { Promise.resolve(navigator.clipboard.writeText(url)).then(()=>window.alert('游戏链接已复制，可以粘贴分享给朋友。'),manual); } catch (_) { manual(); }
+    } else manual();
+  };
+  if(/MicroMessenger/i.test(navigator.userAgent)) { window.alert('在微信中请点击右上角「···」，选择发送给朋友或分享到朋友圈。');return; }
+  if(typeof navigator.share==='function') {
+    try { Promise.resolve(navigator.share({title:'十二生肖 · 十五日竞速',text:'快来一起运动吧！',url})).catch(error=>{if(!error || error.name!=='AbortError')copy();}); } catch (_) { copy(); }
+  } else copy();
+};
+const app=mount({canvas,wx,roster,...size(),stepEndpoint:'',photoReviewEndpoint:'',shareGame,
   // 开发者模式：默认开启，正式上线前删除本行 devMode 参数
   devMode:window.__zodiacDevMode!==false,
   createAudioContext:()=>{const AudioContext=window.AudioContext||window.webkitAudioContext;return AudioContext?new AudioContext():null;},
