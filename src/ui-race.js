@@ -86,7 +86,6 @@ function grassRace(ctx, raceTime) {
   ctx.seekZone={x:seekBase-10*ctx.hitScale,y:(progressY-14)*ctx.hitScale,w:seekSpan+20*ctx.hitScale,h:32*ctx.hitScale,at:vx=>clamp((vx-seekBase)/seekSpan)};
   const y=panelH+13;
   button('跳过 ›',LW-90,y,80,37,()=>ctx.finishRace(),'outline',FS.h3);
-  button(audio.isMuted()?'音效关':'音效开',LW-90,y+45,80,37,()=>{audio.setMuted(!audio.isMuted());try {wx.setStorageSync('zodiac-audio-muted',audio.isMuted());} catch (_) {}},'outline',FS.h3);
   const count=startCount(raceTime), stage=shot.camera.stage;
   const cue=stage==='player'&&cues.find(e=>elapsed>=e.at&&elapsed<e.at+1150);
   const activeAttacks=result.attacks?result.attacks.filter(e=>elapsed>=e.at&&elapsed<e.at+2200):[];

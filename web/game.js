@@ -1311,7 +1311,6 @@ const seekBase=ctx.hitX+barX*ctx.hitScale, seekSpan=barW*ctx.hitScale;
 ctx.seekZone={x:seekBase-10*ctx.hitScale,y:(progressY-14)*ctx.hitScale,w:seekSpan+20*ctx.hitScale,h:32*ctx.hitScale,at:vx=>clamp((vx-seekBase)/seekSpan)};
 const y=panelH+13;
 button('跳过 ›',LW-90,y,80,37,()=>ctx.finishRace(),'outline',FS.h3);
-button(audio.isMuted()?'音效关':'音效开',LW-90,y+45,80,37,()=>{audio.setMuted(!audio.isMuted());try {wx.setStorageSync('zodiac-audio-muted',audio.isMuted());} catch (_) {}},'outline',FS.h3);
 const count=startCount(raceTime), stage=shot.camera.stage;
 const cue=stage==='player'&&cues.find(e=>elapsed>=e.at&&elapsed<e.at+1150);
 const activeAttacks=result.attacks?result.attacks.filter(e=>elapsed>=e.at&&elapsed<e.at+2200):[];
@@ -4633,4 +4632,4 @@ if (boot) boot.remove();
 console.error(error);
 }
 })();
-;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="d529439d01"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
+;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="10dee0ac3c"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
