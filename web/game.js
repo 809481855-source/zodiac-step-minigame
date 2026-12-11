@@ -1285,20 +1285,21 @@ const event=isReplay?`${raceMode==='event'?'本周赛事':raceMode==='friend'?'�
 text(event,19,20,11,B.light,true);
 const segment=staging?'即将发令 / 计时未开始':you.phase===3?'你已冲线':`第 ${you.phase+1} 段 / ${C.PHASES[you.phase]}`;
 text(segment,LW-96,20,11,B.dim,true,'right');
-text(ticks(Math.min(elapsed,result.duration)),LW-19,20,15,B.light,true,'right');
+text(ticks(Math.min(elapsed,result.duration)),LW-19,20,18,B.light,true,'right');
 const youRank=order.findIndex(q=>q.runner.id==='you')+1;
 if(ctx.lastYouRank && youRank<ctx.lastYouRank && elapsed>0) ctx.rankGlow=Date.now();
 ctx.lastYouRank=youRank;
 const glow=Date.now()-ctx.rankGlow<700;
-const slot=(LW-36)/6;
+const slot=(LW-36)/12;
 display.forEach((q,i)=>{
-const cx=18+slot*(i%6)+slot/2, cy=31+Math.floor(i/6)*24, you=q.runner.id==='you';
+const cx=18+slot*i+slot/2, cy=42, you=q.runner.id==='you';
 if(you){
-if(glow)ellipse(g,cx,cy,18,18,'#f2cd74cc');
-ellipse(g,cx,cy,14,14,'#e5abc4');
+if(glow)ellipse(g,cx,cy,17,17,'#f2cd74cc');
+ellipse(g,cx,cy,15,15,'#ffffff');
+ellipse(g,cx,cy,13.5,13.5,'#b8527a');
 }
-ellipse(g,cx,cy,you?12:10.5,you?12:10.5,runnerInk(q.runner));
-text(String(q.number),cx,cy,you?14:13,'#ffffff',true,'center');
+ellipse(g,cx,cy,12.5,12.5,runnerInk(q.runner));
+text(String(q.number),cx,cy,13,'#ffffff',true,'center');
 });
 const barX=90, barW=LW-180;
 text(elapsed===0?'出发编号':'实时名次',19,progressY,11,'#46624c',true);
@@ -4632,4 +4633,4 @@ if (boot) boot.remove();
 console.error(error);
 }
 })();
-;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="c0437c7a93"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
+;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="d529439d01"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
