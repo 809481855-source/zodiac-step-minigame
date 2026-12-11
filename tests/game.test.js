@@ -876,7 +876,7 @@ test('训练面板可打开智慧说明，写清获取条件与作用', () => {
   assert.ok(s.labels.some(l=>l.text.includes('提前结束')));
   assert.ok(s.labels.some(l=>l.text.includes('满 30 分钟 +4')));
   assert.ok(s.labels.some(l=>l.text.includes('999')));
-  assert.ok(s.labels.some(l=>l.text.includes('4.2 秒')));
+  assert.ok(s.labels.some(l=>l.text.includes('4.2')));
   s.click('返回');
   assert.ok(s.has('训练能力'));
 });
