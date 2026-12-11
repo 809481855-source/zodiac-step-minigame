@@ -805,14 +805,14 @@ const { state, active, header, card, text, rect, pill, rule, wrap, button, go, L
 const {season,days:baseDays,today}=active(), demo=ctx.simulationHome||state.mode==='demo', days=C.rewardDays(baseDays,state[state.mode].bonus);
 header('十五日记录',seasonLabel(season,today,demo,Date.now()));
 if(!season.id) { card(20,95,LW-40,90);text('赛季未配置 · 微信运动未同步',36,140,FS.body,B.dim,true);return; }
-card(20,95,LW-40,90);
-text('达标进度（含自报估算与旧奖励）',36,116,FS.sub,B.dim,true);
-text(num(Object.values(days).reduce((sum,steps)=>sum+steps,0)),36,151,26,B.light,true);
-pill('十五日累计',LW-126,135,88,B.blush,B.pink);
-card(20,198,LW-40,61+C.SEASON_DAYS*52);
-text('日期',36,221,FS.sub,B.dim,true);text('达标进度 / 目标',LW-36,221,FS.sub,B.dim,true,'right');
+card(20,95,LW-40,102);
+text('达标进度（含自报估算与旧奖励）',36,118,FS.sub,B.dim,true);
+text(num(Object.values(days).reduce((sum,steps)=>sum+steps,0)),36,154,34,B.light,true);
+pill('十五日累计',LW-126,140,88,B.blush,B.pink);
+card(20,210,LW-40,61+C.SEASON_DAYS*52);
+text('日期',36,233,FS.sub,B.dim,true);text('达标进度 / 目标',LW-36,233,FS.sub,B.dim,true,'right');
 for(let i=0;i<C.SEASON_DAYS;i++) {
-const d=C.dayPlus(season.start,i), y=239+i*52, on=today===i;
+const d=C.dayPlus(season.start,i), y=251+i*52, on=today===i;
 if(on) rect(30,y,LW-60,47,R.sm,'#fdf3de');
 else rule(36,y+47,LW-36,y+47,B.line);
 text(demo?`模拟第 ${i+1} 日`:d,40,y+24,FS.body,on?B.pink:B.light,true);
@@ -820,7 +820,7 @@ if(on) text(demo?'模拟':'今日',demo?140:143,y+24,FS.cap,B.pink,true);
 text(days[d]===undefined?'—':num(days[d]),LW-92,y+24,FS.body,days[d]===undefined?B.dim:B.light,false,'right');
 text('/ '+num(C.dailyGoal(i)),LW-36,y+24,FS.sub,B.dim,false,'right');
 }
-const end=282+C.SEASON_DAYS*52;
+const end=294+C.SEASON_DAYS*52;
 wrap(stepRule,36,end,LW-72,18,B.dim,FS.sub);
 button('返回生肖营地',20,end+24,LW-40,BTN.lg,()=>go('home'),'primary');
 }
