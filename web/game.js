@@ -1721,7 +1721,7 @@ ctx.state=result.state;persist();sound.play('coin');
 ctx.checkinMessage=result.skin?`第 7 天大奖：${C.SKIN_BY_ID.get(result.skin).name}（${skinText(C.SKIN_BY_ID.get(result.skin))}）`:result.full?`皮肤已集齐，改发 ${result.snack} ×5`:`第 ${result.day} 天签到成功：${result.snack} ×1`;
 };
 rect(36,y+316,LW-72,BTN.lg,16,can?K.band:'#f4ecdb',can?K.deep:'#e7dcc6');
-text(can?'签到领取奖励':'今日已签到',LW/2,y+316+BTN.lg/2,18,can?K.ink:'#b4a68c',true,'center');
+text(can?'签到领取奖励':'今日已签到',LW/2,y+316+BTN.lg/2,FS.h2,can?K.ink:'#b4a68c',true,'center');
 if(can) hit(36,y+316,LW-72,BTN.lg,claim);
 wrap(checkinMessage||'每 7 天一轮，每日一次；第 7 天必得当前生肖一款未拥有的稀有皮肤。',36,y+380,LW-72,18,checkinMessage?'#e0662a':K.note,FS.cap);
 }
@@ -4630,4 +4630,4 @@ if (boot) boot.remove();
 console.error(error);
 }
 })();
-;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="699cc6622e"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
+;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="9fd32d8524"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
