@@ -1291,7 +1291,7 @@ text(ticks(runner.ms),LW-36,top+15,FS.h3,runnerInk(runner),true,'right');
 });
 }
 function grassRace(ctx, raceTime) {
-const { result, plan, dialogue, cues, raceMode, isReplay, sound, audio, wx, H, rect, text, rule, draw, g, button, bar, LW } = ctx;
+const { result, plan, dialogue, cues, raceMode, isReplay, sound, audio, wx, H, rect, text, rule, draw, g, button, bar, LW, fontFamily, state } = ctx;
 const raceH=Math.max(620,H), fit=Math.min(1,H/raceH), left=Math.max(0,(LW-LW*fit)/2);
 g.save();g.translate(left,0);g.scale(fit,fit);ctx.hitScale=fit;ctx.hitX=left;
 const elapsed=Math.max(0,raceTime), staging=raceTime<0;
@@ -1304,7 +1304,7 @@ audio.update(shot.camera.stage,Date.now(),shot.camera.target);
 if(raceTime<0) { const count=startCount(raceTime);if(count!==ctx.stagingCount) {ctx.stagingCount=count;sound.play('countdown');} }
 else if(!ctx.gunFired) {ctx.gunFired=true;sound.play('gun');sound.music('race');}
 if(!ctx.chargeStarted && raceTime>=0 && shot.camera.stage==='sprint') {ctx.chargeStarted=true;sound.play('crash');sound.music('raceCharge');}
-paintCourse({g,rect,text,rule,draw,ellipse,polygon,runnerInk},shot,{w:LW,h:raceH},raceTime,field,result.snapshot.track);
+paintCourse({g,rect,text,rule,draw,ellipse,polygon,runnerInk,fontFamily,playerName:state&&state.name},shot,{w:LW,h:raceH},raceTime,field,result.snapshot.track);
 for(const bubble of layoutDialogue(dialogue,shot,raceTime,LW,panelH+94,captionY-8)) {
 rect(bubble.x,bubble.y,bubble.w,bubble.h,8,'#ffffff','#292929');
 text(bubble.text,bubble.x+bubble.w/2,bubble.y+bubble.h/2,12,'#111111',true,'center');
@@ -2238,6 +2238,10 @@ const { ZODIAC, PHASES, WISDOM, SKILL_CAP, normalizeColor, cleanAttributes, tota
 const { stage } = require('./core-time');
 const SEED = 20261209;
 const FIELDS = [4,8,12];
+const RIVAL_NAMES = {
+鼠:'豆豆', 牛:'铁角', 虎:'山大王', 兔:'月见', 龙:'云中客', 蛇:'青竹',
+马:'踏云', 羊:'棉花糖', 猴:'桃枝', 鸡:'金羽', 狗:'阿旺', 猪:'滚滚'
+};
 const START_WINDOW = 2900;
 const SPRINT_TIME = [0,.24,.58,.82,1];
 const SPRINT_DIST = [0,.185,.475,.735,1];
@@ -2277,9 +2281,22 @@ const legacy = [
 { id: 'ridge', name: '逐岭', animal: '虎', stage: 0, color: '#ff8175' },
 { id: 'moon', name: '绕月', animal: '兔', stage: 0, color: '#bcacff' }
 ];
-const preferred=legacy.slice(1).filter(r=>r.animal!==snap.animal);
-const fill=ZODIAC.filter(a=>a!==snap.animal && !preferred.some(o=>o.animal===a)).map(a=>({id:'zodiac-'+ZODIAC.indexOf(a),name:'生肖 · '+a,animal:a,stage:0}));
-const runners=snap.field===undefined?legacy:[legacy[0],...preferred.concat(fill).slice(0,fieldSize(snap.field)-1)];
+let runners;
+if(snap.field===undefined) runners=legacy;
+else {
+const pick=random((snap.laneSeed!==undefined?snap.laneSeed>>>0:(snap.seed^0x9e3779b9))>>>0);
+const coats=random(((snap.laneSeed!==undefined?snap.laneSeed>>>0:(snap.seed^0x85ebca6b))^0x85ebca6b)>>>0);
+const palette=['sakura','mint','mist','taro'];
+for(let i=palette.length-1;i>0;i--){const j=Math.floor(coats()*(i+1));const swap=palette[i];palette[i]=palette[j];palette[j]=swap;}
+const seen={}, rivals=[];
+for(let i=0;i<fieldSize(snap.field)-1;i++) {
+const animal=ZODIAC[Math.floor(pick()*ZODIAC.length)];
+seen[animal]=(seen[animal]||0)+1;
+const base=RIVAL_NAMES[animal]||('选手'+animal);
+rivals.push({id:'rival-'+i,name:seen[animal]===1?base:base+seen[animal],animal,stage:0,coat:i%5===4?'original':palette[i%palette.length]});
+}
+runners=[legacy[0],...rivals];
+}
 runners.forEach((r, i) => {
 if (snap.sprint===1) r.sprint=1;
 if (motion.modern(snap.course)) r.course=snap.course;
@@ -2796,7 +2813,7 @@ module.exports={stages,center,cameraPlan,projection,raceFrame,COURSE_BOUNDS,TRAC
 const {COURSE_BOUNDS,TRACK_SCALE}=require('./race-camera');
 const {THEMES,themeFor}=require('./race-themes');
 function paintCourse(api, scene, view, time, field, trackId) {
-const {g,rect,text,rule,draw,ellipse,polygon,runnerInk}=api;
+const {g,rect,text,rule,draw,ellipse,polygon,runnerInk,fontFamily,playerName}=api;
 const {point:p,distanceAt,acrossAt,runners,obstacles,bounds,camera}=scene,{w,h}=view;
 const {left,right,high,low,top,bottom}=bounds;
 const span=right-left, unit=span/field, mid=(left+right)/2;
@@ -2993,11 +3010,23 @@ g.strokeStyle=player?'#fff0ad':'#fbf2df';g.lineWidth=1.5+(camera.zoom-1)*.55;g.s
 if(q.jump&&lift>2.5)for(let j=0;j<2;j++)rule(x+(2*j-1)*size*.2,y-lift*.16,x+(2*j-1)*size*.28,y-lift*.38,'#fff4d3ce',1.25*camera.zoom);
 draw(x,y-size*.46-lift,size,r.animal,time,r.coat,sway*.052);
 const badge=Math.max(13,Math.min(20,size*.44)), badgeY=y-lift-size*.88-badge/2-2;
-rect(x-badge/2,badgeY-badge/2,badge,badge,4,runnerInk(r));
-text(q.number,x,badgeY,Math.max(9,badge*.68),'#ffffff',true,'center');
+ellipse(g,x,badgeY,badge/2,badge/2,runnerInk(r));
+text(q.number,x,badgeY,Math.max(8,badge*(q.number>9?.56:.66)),'#ffffff',true,'center');
+const nameSize=Math.max(9,Math.min(12,badge*.66));
+const nameWidth=label=>typeof g.measureText==='function'?g.measureText(label).width:Array.from(label).reduce((n,ch)=>n+(ch.charCodeAt(0)>255?1:.55),0)*nameSize;
+let name=player?(playerName||'你'):r.name;
+g.font='bold '+nameSize+'px '+fontFamily;
+while(name&&Array.from(name).length>1&&nameWidth(name)>78)name=Array.from(name).slice(0,-1).join('');
+const nameY=badgeY-badge/2-nameSize*.75-1;
+if(typeof g.fillText!=='function') text(name,x,nameY,nameSize,player?'#f08a2e':'#ffffff',true,'center');
+else {
+g.font='bold '+nameSize+'px '+fontFamily;g.textAlign='center';g.textBaseline='middle';
+if(typeof g.strokeText==='function'){g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=1;g.strokeText(name,x,nameY);}
+g.fillStyle=player?'#f08a2e':'#ffffff';g.fillText(name,x,nameY);
+}
 if(player||highlighted) {
 const close=camera.zoom>1.47,label=player?(close?'你 · '+r.animal:'你'):'领';
-const bw=player?(close?57:23):21,bh=close?15:11,by=badgeY-badge/2-bh-2;
+const bw=player?(close?57:23):21,bh=close?15:11,by=nameY-nameSize*.5-bh-1;
 rect(x-bw/2,by,bw,bh,6,player?'#854467':runnerInk(r));
 text(label,x,by+bh/2,close?10:8,'#fff8e4',true,'center');
 }
