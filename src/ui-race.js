@@ -32,7 +32,7 @@ function standings(ctx, r, y) {
   });
 }
 function grassRace(ctx, raceTime) {
-  const { result, plan, dialogue, cues, raceMode, isReplay, sound, audio, wx, H, rect, text, rule, draw, g, button, bar, LW } = ctx;
+  const { result, plan, dialogue, cues, raceMode, isReplay, sound, audio, wx, H, rect, text, rule, draw, g, button, bar, LW, fontFamily, state } = ctx;
   const raceH=Math.max(620,H), fit=Math.min(1,H/raceH), left=Math.max(0,(LW-LW*fit)/2);
   g.save();g.translate(left,0);g.scale(fit,fit);ctx.hitScale=fit;ctx.hitX=left;
   const elapsed=Math.max(0,raceTime), staging=raceTime<0;
@@ -47,7 +47,7 @@ function grassRace(ctx, raceTime) {
   else if(!ctx.gunFired) {ctx.gunFired=true;sound.play('gun');sound.music('race');}
   // 进入冲刺（冲锋）阶段：镲片过门 + 切到高潮段音乐
   if(!ctx.chargeStarted && raceTime>=0 && shot.camera.stage==='sprint') {ctx.chargeStarted=true;sound.play('crash');sound.music('raceCharge');}
-  paintCourse({g,rect,text,rule,draw,ellipse,polygon,runnerInk},shot,{w:LW,h:raceH},raceTime,field,result.snapshot.track);
+  paintCourse({g,rect,text,rule,draw,ellipse,polygon,runnerInk,fontFamily,playerName:state&&state.name},shot,{w:LW,h:raceH},raceTime,field,result.snapshot.track);
   for(const bubble of layoutDialogue(dialogue,shot,raceTime,LW,panelH+94,captionY-8)) {
     rect(bubble.x,bubble.y,bubble.w,bubble.h,8,'#ffffff','#292929');
     text(bubble.text,bubble.x+bubble.w/2,bubble.y+bubble.h/2,12,'#111111',true,'center');

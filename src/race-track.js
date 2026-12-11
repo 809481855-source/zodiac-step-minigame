@@ -4,7 +4,7 @@ const {COURSE_BOUNDS,TRACK_SCALE}=require('./race-camera');
 const {THEMES,themeFor}=require('./race-themes');
 
 function paintCourse(api, scene, view, time, field, trackId) {
-  const {g,rect,text,rule,draw,ellipse,polygon,runnerInk}=api;
+  const {g,rect,text,rule,draw,ellipse,polygon,runnerInk,fontFamily,playerName}=api;
   const {point:p,distanceAt,acrossAt,runners,obstacles,bounds,camera}=scene,{w,h}=view;
   const {left,right,high,low,top,bottom}=bounds;
   const span=right-left, unit=span/field, mid=(left+right)/2;
@@ -204,11 +204,24 @@ function paintCourse(api, scene, view, time, field, trackId) {
     if(q.jump&&lift>2.5)for(let j=0;j<2;j++)rule(x+(2*j-1)*size*.2,y-lift*.16,x+(2*j-1)*size*.28,y-lift*.38,'#fff4d3ce',1.25*camera.zoom);
     draw(x,y-size*.46-lift,size,r.animal,time,r.coat,sway*.052);
     const badge=Math.max(13,Math.min(20,size*.44)), badgeY=y-lift-size*.88-badge/2-2;
-    rect(x-badge/2,badgeY-badge/2,badge,badge,4,runnerInk(r));
-    text(q.number,x,badgeY,Math.max(9,badge*.68),'#ffffff',true,'center');
+    ellipse(g,x,badgeY,badge/2,badge/2,runnerInk(r));
+    text(q.number,x,badgeY,Math.max(8,badge*(q.number>9?.56:.66)),'#ffffff',true,'center');
+    // 名字挂在生肖头顶（编号圆牌上方），自己的名字橙色，其他玩家白色，不加描边
+    const nameSize=Math.max(9,Math.min(12,badge*.66));
+    const nameWidth=label=>typeof g.measureText==='function'?g.measureText(label).width:Array.from(label).reduce((n,ch)=>n+(ch.charCodeAt(0)>255?1:.55),0)*nameSize;
+    let name=player?(playerName||'你'):r.name;
+    g.font='bold '+nameSize+'px '+fontFamily;
+    while(name&&Array.from(name).length>1&&nameWidth(name)>78)name=Array.from(name).slice(0,-1).join('');
+    const nameY=badgeY-badge/2-nameSize*.75-1;
+    if(typeof g.fillText!=='function') text(name,x,nameY,nameSize,player?'#f08a2e':'#ffffff',true,'center');
+    else {
+      g.font='bold '+nameSize+'px '+fontFamily;g.textAlign='center';g.textBaseline='middle';
+      if(typeof g.strokeText==='function'){g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=1;g.strokeText(name,x,nameY);}
+      g.fillStyle=player?'#f08a2e':'#ffffff';g.fillText(name,x,nameY);
+    }
     if(player||highlighted) {
       const close=camera.zoom>1.47,label=player?(close?'你 · '+r.animal:'你'):'领';
-      const bw=player?(close?57:23):21,bh=close?15:11,by=badgeY-badge/2-bh-2;
+      const bw=player?(close?57:23):21,bh=close?15:11,by=nameY-nameSize*.5-bh-1;
       rect(x-bw/2,by,bw,bh,6,player?'#854467':runnerInk(r));
       text(label,x,by+bh/2,close?10:8,'#fff8e4',true,'center');
     }

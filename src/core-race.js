@@ -4,6 +4,11 @@ const { ZODIAC, PHASES, WISDOM, SKILL_CAP, normalizeColor, cleanAttributes, tota
 const { stage } = require('./core-time');
 const SEED = 20261209;
 const FIELDS = [4,8,12];
+// 补位对手的昵称：每个生肖一个固定且互不相同的名字，避免出现「生肖 · 鸡」这种模板感
+const RIVAL_NAMES = {
+  鼠:'豆豆', 牛:'铁角', 虎:'山大王', 兔:'月见', 龙:'云中客', 蛇:'青竹',
+  马:'踏云', 羊:'棉花糖', 猴:'桃枝', 鸡:'金羽', 狗:'阿旺', 猪:'滚滚'
+};
 const START_WINDOW = 2900;
 // Fractions of sprint time and distance at each pace change; end points lock the original result.
 const SPRINT_TIME = [0,.24,.58,.82,1];
@@ -45,9 +50,22 @@ function race(snap) {
     { id: 'ridge', name: '逐岭', animal: '虎', stage: 0, color: '#ff8175' },
     { id: 'moon', name: '绕月', animal: '兔', stage: 0, color: '#bcacff' }
   ];
-  const preferred=legacy.slice(1).filter(r=>r.animal!==snap.animal);
-  const fill=ZODIAC.filter(a=>a!==snap.animal && !preferred.some(o=>o.animal===a)).map(a=>({id:'zodiac-'+ZODIAC.indexOf(a),name:'生肖 · '+a,animal:a,stage:0}));
-  const runners=snap.field===undefined?legacy:[legacy[0],...preferred.concat(fill).slice(0,fieldSize(snap.field)-1)];
+  let runners;
+  if(snap.field===undefined) runners=legacy;
+  else {
+    const pick=random((snap.laneSeed!==undefined?snap.laneSeed>>>0:(snap.seed^0x9e3779b9))>>>0);
+    const coats=random(((snap.laneSeed!==undefined?snap.laneSeed>>>0:(snap.seed^0x85ebca6b))^0x85ebca6b)>>>0);
+    const palette=['sakura','mint','mist','taro'];
+    for(let i=palette.length-1;i>0;i--){const j=Math.floor(coats()*(i+1));const swap=palette[i];palette[i]=palette[j];palette[j]=swap;}
+    const seen={}, rivals=[];
+    for(let i=0;i<fieldSize(snap.field)-1;i++) {
+      const animal=ZODIAC[Math.floor(pick()*ZODIAC.length)];
+      seen[animal]=(seen[animal]||0)+1;
+      const base=RIVAL_NAMES[animal]||('选手'+animal);
+      rivals.push({id:'rival-'+i,name:seen[animal]===1?base:base+seen[animal],animal,stage:0,coat:i%5===4?'original':palette[i%palette.length]});
+    }
+    runners=[legacy[0],...rivals];
+  }
   runners.forEach((r, i) => {
     if (snap.sprint===1) r.sprint=1;
     if (motion.modern(snap.course)) r.course=snap.course;

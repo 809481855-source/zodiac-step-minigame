@@ -23,6 +23,25 @@ test('Unconfigured season remains empty and local practice replay survives real 
   const synced=C.applyRealSync(C.normalizeState(saved),{source:'wechat',seasonId:season.id,start:season.start,date:season.start,account:'a'.repeat(64),steps:0});
   assert.deepEqual(synced.replay.real,snap);
 });
+test('Race names hang above each runner head, own name in orange', () => {
+  const s=session({raw:{version:1,animal:'龙',name:'星河'}});
+  s.click('赛事');s.click('开始');s.click('锁定快照 · 开始比赛');s.advance(400);
+  const own=s.labels.find(l=>l.text==='星河'&&l.color==='#f08a2e');
+  assert.ok(own);
+  const badge=s.labels.find(l=>Math.abs(l.x-own.x)<1&&/^\d+$/.test(l.text)&&l.color==='#ffffff');
+  assert.ok(badge&&badge.y>own.y);
+  assert.ok(s.labels.filter(l=>l.color==='#ffffff'&&Array.from(l.text).length===2).length>=3);
+});
+test('比赛补位对手使用互不相同的昵称', () => {
+  for (const animal of ['龙','鸡','鼠']) {
+    const snap = C.standardSnapshot({ animal, mode:'demo', total:200000, train:0, timing:1, attributes:[2,2,2,2,2,2] });
+    for (const field of [4,8,12]) {
+      const names = C.race({ ...snap, field }).runners.map(r => r.name);
+      assert.equal(new Set(names).size, names.length, `${animal}/${field} 存在重名：${names.join('、')}`);
+      names.slice(1).forEach(n => assert.ok(!n.includes('生肖'), `${animal}/${field} 仍有模板名：${n}`));
+    }
+  }
+});
 test('Daily goals, legacy claims and new thresholds remain consistent', () => {
   assert.deepEqual(Array.from({length:5},(_,i)=>C.dailyGoal(i)),[8000,8500,9000,9500,10000]);
   assert.equal(C.dailyGoal(24),20000);assert.equal(C.dailyGoal(100),20000);assert.equal(C.dailyGoal(-1),null);
@@ -941,8 +960,8 @@ test('White Canvas UI runs at both phone sizes; all five slots, genuine records,
     s.click('记录');assert.ok(s.has('十五日记录'));assert.ok(s.has('8,000'));assert.ok(s.has('/ 8,000'));assert.ok(s.has('/ 9,500'));assert.ok(s.has('—'));
     s.click('赛事');s.click('开始');s.click('分配训练点 · 剩余 2');s.click('+1');s.click('关闭');s.click('坡道');s.click('锁定快照 · 开始比赛');
     assert.ok(s.has('出发编号'));assert.ok(s.has('0.00s'));assert.equal(s.has('血缘'),false);
-    assert.deepEqual(new Set(s.pictures.map(im=>im.animal)),new Set(C.ZODIAC));
-    assert.equal(s.pictures.find(im=>im.animal==='狗').id,'mint');
+    assert.equal(s.pictures.length,12);assert.ok(s.pictures.every(im=>C.ZODIAC.includes(im.animal)));
+    assert.ok(s.pictures.some(im=>im.animal==='狗'&&im.id==='mint'));
     s.advance(C.START_WINDOW+45000);assert.ok(s.has('第 3 段 / 冲刺'));
     s.click('跳过 ›');assert.equal(s.saved().replay.real.noQi,true);assert.equal(s.saved().replay.real.color,'mint');s.click('查看完整排名');
     const lines=()=>s.labels.filter(({text})=>/^(0[1-9]|1[0-2])$|\d\.\d+s/.test(text)).map(l=>l.text);
@@ -1079,18 +1098,27 @@ test('Four, eight and twelve runners are unique, deterministic; old four-runner 
   for(const field of C.FIELDS) {
     const snap=C.snapshot({...data,field});
     const r=C.race(snap);assert.equal(r.runners.length,field);
-    assert.equal(new Set(r.runners.map(r=>r.animal)).size,field);assert.equal(r.runners[0].animal,'马');
+    assert.equal(new Set(r.runners.map(r=>r.id)).size,field);assert.equal(r.runners[0].animal,'马');
+    assert.ok(r.runners.every(q=>C.ZODIAC.includes(q.animal)));
     assert.deepEqual(r,C.race(JSON.parse(JSON.stringify(snap))));
     assert.deepEqual(C.liveStandings(r,r.duration).map(q=>q.runner.id),r.ranks.map(q=>q.id));
   }
   const full=C.race(C.snapshot({...data,field:12}));
-  assert.deepEqual(new Set(full.runners.map(r=>r.animal)),new Set(C.ZODIAC));
+  assert.equal(full.runners.length,12);
+  const casts=Array.from({length:30},(_,i)=>{const x=C.race(C.snapshot({...data,field:12,laneSeed:1000+i*7919}));return {size:x.runners.length,distinct:new Set(x.runners.map(r=>r.animal)).size,ids:new Set(x.runners.map(r=>r.id)).size};});
+  assert.ok(casts.every(c=>c.size===12&&c.ids===12));
+  assert.ok(casts.filter(c=>c.distinct<12).length>=27,'多数比赛应出现重复生肖');
+  assert.ok(new Set(casts.map(c=>c.distinct)).size>1,'不同场次阵容应有变化');
+  const coats=C.race(C.snapshot({...data,field:12,laneSeed:777})).runners.slice(1).map(r=>r.coat);
+  assert.ok(coats.every(c=>['original','sakura','mint','mist','taro'].includes(c)));
+  assert.ok(new Set(coats).size>=3,'对手应出现多种配色');
+  assert.ok(coats.filter(c=>c!=='original').length>=coats.length-3,'对手不应全是原皮肤');
   assert.equal(C.race(C.snapshot({...data,field:99})).runners.length,4);
 });
 test('An overtake cue requires a real behind-to-ahead crossing; no cue is invented while always leading', () => {
   const base={animal:'鼠',mode:'demo',total:300,field:12,timing:1};
   const r=C.race(C.snapshot({...base,train:1})), cues=C.overtakeCues(r);
-  assert.equal(cues.length,1);assert.equal(cues[0].animal,'蛇');
+  assert.ok(cues.length>=1);assert.ok(C.ZODIAC.includes(cues[0].animal));
   const e=cues[0], player=r.runners[0], rival=r.runners.find(w=>w.id===e.rival);
   assert.ok(C.position(player,e.at-40).progress<C.position(rival,e.at-40).progress);
   assert.ok(C.position(player,e.at).progress>C.position(rival,e.at).progress);
@@ -1101,7 +1129,7 @@ test('Twelve-runner Canvas: countdown, actual jump, and skip/podium/replay agree
     const s=session({width,height,raw:{version:1,animal:'鼠',train:1,timing:1,demo:{today:2,days:{'2000-01-01':3000,'2000-01-02':3000,'2000-01-03':3000}}}});
     s.click('赛事');s.click('开始');assert.ok(s.has('本地练习 · 虚拟对手 / 12 道'));s.click('锁定快照 · 开始比赛');
     assert.ok(s.has('起跑线就位'));assert.ok(s.has('0.00s'));assert.equal(s.pictures.length,12);
-    assert.equal(new Set(s.pictures.map(im=>im.animal)).size,12);
+    assert.equal(s.pictures.length,12);assert.ok(s.pictures.every(im=>C.ZODIAC.includes(im.animal)));
     s.advance(C.START_WINDOW+170);assert.ok(s.has('开跑！'));assert.ok(s.has('0.17s'));
     const runner=C.race(C.standardSnapshot({animal:'鼠',mode:'real',total:0,train:1,timing:1,attributes:[0,0,0,0,0]})).runners[0];
     const jump=require('../src/race-motion').jumpEvents(runner)[1];

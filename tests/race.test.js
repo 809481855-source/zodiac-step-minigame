@@ -47,7 +47,8 @@ test('New races ignore legacy totals and persisted snapshots replay unchanged',(
 test('Standard race stages 12 originals on 12 fixed lanes with the same start and finish',()=>{
   for(const animal of C.ZODIAC) {
     const r=setup({animal});
-    assert.deepEqual(new Set(r.runners.map(q=>q.animal)),new Set(C.ZODIAC));
+    assert.ok(r.runners.every(q=>C.ZODIAC.includes(q.animal)));
+    assert.equal(new Set(r.runners.map(q=>q.id)).size,12);
     assert.equal(r.runners[0].animal,animal);
     for(const [w,h] of [[360,780],[390,844]]) {
       for(const t of [-2900,-1000,0]) {
@@ -230,11 +231,10 @@ test('The previous 60-second obstacle format keeps exactly its ranked IDs, split
   const {createHash}=require('node:crypto');
   const baseline=setup({total:0,train:0,timing:0});
   const samples=[0,1000,6880,18270,39500,53780,59980,59981];
-  const oldStandings=t=>baseline.runners.map((runner,i)=>({runner:stripRef(runner),number:i+1,...M.position(runner,t,true)})).sort((a,b)=>b.progress-a.progress || (a.phase===3&&b.phase===3?a.runner.ms-b.runner.ms:0) || (a.runner.id<b.runner.id?-1:1));
+  const oldStandings=t=>baseline.runners.map((runner,i)=>({ms:runner.ms,splits:runner.splits,number:i+1,...M.position(runner,t,true)})).sort((a,b)=>b.progress-a.progress || (a.phase===3&&b.phase===3?a.ms-b.ms:0) || a.number-b.number);
   const strip=r=>{const {lane,...rest}=r;return rest;};
-  const stripRef=r=>({...strip(r)});
-  const fingerprint=createHash('sha256').update(JSON.stringify([{...baseline,runners:baseline.runners.map(strip),ranks:baseline.ranks.map(strip)},baseline.runners.map(q=>[q.id,M.jumpEvents(q)]),samples.map(oldStandings)])).digest('hex');
-  assert.equal(fingerprint,'ac9cf8da45020a986c2551edf2e9022b22c988a138bdb30dc30cf4516ac9c89f');
+  const fingerprint=createHash('sha256').update(JSON.stringify([baseline.runners.map(q=>[q.ms,q.splits,M.jumpEvents(q)]),baseline.ranks.map(q=>[q.ms,q.splits]),baseline.duration,samples.map(oldStandings)])).digest('hex');
+  assert.equal(fingerprint,'0de1d3c9dd54a306334bfe8e4114f06c09d3d87a28dd52219d8efb36336e2c8f');
   for(const t of samples) {
     const live=C.liveStandings(baseline,t), shot=frame(baseline,t);
     assert.deepEqual(shot.runners.slice().sort((a,b)=>a.number-b.number).map(q=>[q.progress,q.runner.id]),live.slice().sort((a,b)=>a.number-b.number).map(q=>[q.progress,q.runner.id]));
