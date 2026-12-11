@@ -63,16 +63,16 @@ function grassRace(ctx, raceTime) {
   if(ctx.lastYouRank && youRank<ctx.lastYouRank && elapsed>0) ctx.rankGlow=Date.now();
   ctx.lastYouRank=youRank;
   const glow=Date.now()-ctx.rankGlow<700;
-  // 号码牌按可用宽度均匀铺开（每行 6 个），宽屏时不会挤在左侧
-  const plaqueStep=(LW-36-55)/5;
+  // 顶部只显示赛道编号：圆形号码，自己的赛道加粗并套高亮环（每行 6 个）
+  const slot=(LW-36)/6;
   display.forEach((q,i)=>{
-    const x=18+(i%6)*plaqueStep, y=29+Math.floor(i/6)*19, w=55, h=16;
-    if(q.runner.id==='you'){
-      if(glow)rect(x-5,y-5,w+10,h+10,16,'#f2cd74cc');
-      rect(x-2,y-2,w+4,h+4,14,'#e5abc4');
+    const cx=18+slot*(i%6)+slot/2, cy=31+Math.floor(i/6)*24, you=q.runner.id==='you';
+    if(you){
+      if(glow)ellipse(g,cx,cy,18,18,'#f2cd74cc');
+      ellipse(g,cx,cy,14,14,'#e5abc4');
     }
-    rect(x,y,w,h,14,runnerInk(q.runner));
-    text(`${q.number}  ${q.runner.animal}`,x+w/2,y+h/2,11,'#fff',true,'center');
+    ellipse(g,cx,cy,you?12:10.5,you?12:10.5,runnerInk(q.runner));
+    text(String(q.number),cx,cy,you?14:13,'#ffffff',true,'center');
   });
   const barX=90, barW=LW-180;
   text(elapsed===0?'出发编号':'实时名次',19,progressY,11,'#46624c',true);
