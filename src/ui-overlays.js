@@ -8,7 +8,7 @@ const growth = require('./ui-growth');
 const onboarding = require('./ui-onboarding');
 
 function overlay(ctx) {
-  const { H, g, modal, rect, card, clip, text, wrap, button, show, hit, LW } = ctx;
+  const { H, g, modal, rect, card, clip, text, wrap, button, closeButton, show, hit, LW } = ctx;
   ctx.hits=[];
   if(modal==='sports') { exercise.sports(ctx); return; }
   if(modal!=='exercise') rect(0,0,LW,H,0,'#3b31263d');
@@ -23,7 +23,7 @@ function overlay(ctx) {
     rect(21,y+3,LW-42,h-6,R.xl-3,'#fffdf5','#ffe08a');
   } else card(18,y,LW-36,h,R.xl);
   const closeModal=()=>{if(!ctx.doing){ctx.ad=null;if(ctx.keyboardOpen && typeof ctx.wx.hideKeyboard==='function') ctx.wx.hideKeyboard();ctx.clearBirth();show('');}};
-  if(modal!=='confirm' && modal!=='snacks' && modal!=='snackHelp' && modal!=='checkin') button('关闭',LW-93,y+12,57,BTN.md,closeModal,'subtle');
+  if(modal!=='confirm' && modal!=='snacks' && modal!=='snackHelp' && modal!=='checkin') closeButton(LW-84,y+8,48,48,closeModal);
   if(modal==='exercise') exercise.exercise(ctx,y,h);
   else if(modal==='exerciseStop') exercise.exerciseStop(ctx,y);
   else if(modal==='adResult') growth.adResultPage(ctx,y);

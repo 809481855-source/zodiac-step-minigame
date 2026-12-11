@@ -58,7 +58,7 @@ function snacks(ctx, y) {
     // 数量为 0：整格压一层黑色半透明遮罩，一眼区分可喂养与不可喂养
     else rect(x,yy,cardW,54,R.md,'rgba(14,10,8,0.28)');
   });
-  button('关闭',36,y+550,LW-72,BTN.lg,()=>show(''),'subtle');
+  button('×',36,y+550,LW-72,BTN.lg,()=>show(''),'subtle',24);
 }
 function snackHelp(ctx, y) {
   const { simulationHome, text, wrap, button, show, LW } = ctx;

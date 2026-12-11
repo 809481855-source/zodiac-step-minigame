@@ -237,6 +237,11 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     text(label,x+w/2,y+h/2,font||(h>=BTN.md?FS.h3:FS.body),off?'#8a7c66':main?B.pink:kind==='blue'?B.blue:kind==='gold'?'#70420d':B.light,true,'center');
     hit(x,y,w,h,click);
   }
+  // 全站统一关闭图标：只画一个深色 ×，不带圆底、不写文字
+  function closeButton(x,y,w,h,click,ink=B.light) {
+    text('×',x+w/2,y+h/2+1,Math.round(Math.min(w,h)*.58),ink,true,'center');
+    hit(x,y,w,h,click);
+  }
   // 音量滑块：拖动即时生效，松开后保存；点击轨道也会直接跳转
   function slider(x,y,w,value,onChange) {
     const cy=y, v=Math.max(0,Math.min(1,Number(value)||0)), knob=x+w*v;
@@ -488,7 +493,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
       text('模拟广告视频',LW/2,H/2,16,'#888',false,'center');
       const remaining=Math.max(0,Math.ceil((10000-(now-ad.start))/1000));
       if(remaining) text(`${remaining} 秒`,LW-22,26,14,'#fff',true,'right');
-      else button('关闭',LW-82,8,64,40,()=>{
+      else closeButton(LW-84,10,40,40,()=>{
         if(!ad || Date.now()-ad.start<10000) return;
         const current=active(), day=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
         if(simulationHome && day===ad.day && simulation.start===ad.seasonId) {
@@ -500,7 +505,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
           if(reward.snack) persist();
         } else {adResult=null;status='日期、模式或账户已变化，模拟广告已取消。';}
         ad=null;show('adResult');
-      },'subtle');
+      },'#ffffff');
     }
     g.restore();
     if(onFrame)onFrame();
@@ -518,7 +523,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   // 页面模块通过 ctx 读写编排器状态，避免把全部页面塞进同一个函数。
   const ctx = {
     wx, g, sound, audio, competition, simulation, introAnimals, rewardedAdUnitId, storageNotice, stepEndpoint, kinds, telemetry,
-    rect, card, text, rule, hit, button, slider, adButton, linesOf, wrap, clip, pill, icon, nav, header, cardHead, heart, bar, animalTiles, draw, choose,
+    rect, card, text, rule, hit, button, closeButton, slider, adButton, linesOf, wrap, clip, pill, icon, nav, header, cardHead, heart, bar, animalTiles, draw, choose,
     show, go, persist, active, currentTraining, currentAttributes, skinText, startDraft, preview, cancelPreview, adopt, clearBirth,
     startRace, finishRace, practiceSnapshot, sync, editMinutes, photoExercise, editName, modalHeight, saveAudio, saveSimulation, pauseSimulation,
     eventAction, loadEvents, eventInput,

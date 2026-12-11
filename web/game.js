@@ -237,6 +237,10 @@ rect(x,y,w,h,h>=BTN.lg?16:h>=BTN.md?R.md:R.sm-2,fill,main?'#e5bd68':kind==='blue
 text(label,x+w/2,y+h/2,font||(h>=BTN.md?FS.h3:FS.body),off?'#8a7c66':main?B.pink:kind==='blue'?B.blue:kind==='gold'?'#70420d':B.light,true,'center');
 hit(x,y,w,h,click);
 }
+function closeButton(x,y,w,h,click,ink=B.light) {
+text('×',x+w/2,y+h/2+1,Math.round(Math.min(w,h)*.58),ink,true,'center');
+hit(x,y,w,h,click);
+}
 function slider(x,y,w,value,onChange) {
 const cy=y, v=Math.max(0,Math.min(1,Number(value)||0)), knob=x+w*v;
 rect(x,cy-5,w,10,5,'#eadfce');
@@ -483,7 +487,7 @@ g.fillStyle='#000';g.fillRect(-dx/scale,-dy/scale,width/scale,height/scale);
 text('模拟广告视频',LW/2,H/2,16,'#888',false,'center');
 const remaining=Math.max(0,Math.ceil((10000-(now-ad.start))/1000));
 if(remaining) text(`${remaining} 秒`,LW-22,26,14,'#fff',true,'right');
-else button('关闭',LW-82,8,64,40,()=>{
+else closeButton(LW-84,10,40,40,()=>{
 if(!ad || Date.now()-ad.start<10000) return;
 const current=active(), day=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
 if(simulationHome && day===ad.day && simulation.start===ad.seasonId) {
@@ -495,7 +499,7 @@ status=reward.snack?'':'本日广告次数已用完。';
 if(reward.snack) persist();
 } else {adResult=null;status='日期、模式或账户已变化，模拟广告已取消。';}
 ad=null;show('adResult');
-},'subtle');
+},'#ffffff');
 }
 g.restore();
 if(onFrame)onFrame();
@@ -512,7 +516,7 @@ if(target) { hits=[];sound.play('click');target.click(); }
 }
 const ctx = {
 wx, g, sound, audio, competition, simulation, introAnimals, rewardedAdUnitId, storageNotice, stepEndpoint, kinds, telemetry,
-rect, card, text, rule, hit, button, slider, adButton, linesOf, wrap, clip, pill, icon, nav, header, cardHead, heart, bar, animalTiles, draw, choose,
+rect, card, text, rule, hit, button, closeButton, slider, adButton, linesOf, wrap, clip, pill, icon, nav, header, cardHead, heart, bar, animalTiles, draw, choose,
 show, go, persist, active, currentTraining, currentAttributes, skinText, startDraft, preview, cancelPreview, adopt, clearBirth,
 startRace, finishRace, practiceSnapshot, sync, editMinutes, photoExercise, editName, modalHeight, saveAudio, saveSimulation, pauseSimulation,
 eventAction, loadEvents, eventInput,
@@ -1495,7 +1499,7 @@ const skin = require('./ui-skin');
 const growth = require('./ui-growth');
 const onboarding = require('./ui-onboarding');
 function overlay(ctx) {
-const { H, g, modal, rect, card, clip, text, wrap, button, show, hit, LW } = ctx;
+const { H, g, modal, rect, card, clip, text, wrap, button, closeButton, show, hit, LW } = ctx;
 ctx.hits=[];
 if(modal==='sports') { exercise.sports(ctx); return; }
 if(modal!=='exercise') rect(0,0,LW,H,0,'#3b31263d');
@@ -1509,7 +1513,7 @@ rect(18,y,LW-36,h,R.xl,'#ffc93c');
 rect(21,y+3,LW-42,h-6,R.xl-3,'#fffdf5','#ffe08a');
 } else card(18,y,LW-36,h,R.xl);
 const closeModal=()=>{if(!ctx.doing){ctx.ad=null;if(ctx.keyboardOpen && typeof ctx.wx.hideKeyboard==='function') ctx.wx.hideKeyboard();ctx.clearBirth();show('');}};
-if(modal!=='confirm' && modal!=='snacks' && modal!=='snackHelp' && modal!=='checkin') button('关闭',LW-93,y+12,57,BTN.md,closeModal,'subtle');
+if(modal!=='confirm' && modal!=='snacks' && modal!=='snackHelp' && modal!=='checkin') closeButton(LW-84,y+8,48,48,closeModal);
 if(modal==='exercise') exercise.exercise(ctx,y,h);
 else if(modal==='exerciseStop') exercise.exerciseStop(ctx,y);
 else if(modal==='adResult') growth.adResultPage(ctx,y);
@@ -1688,7 +1692,7 @@ button('返回皮肤列表',36,y+480,LW-72,BTN.sm,()=>show('skins'),'subtle');
 }
 }
 function checkin(ctx, y, h, closeModal) {
-const { state, g, text, rect, hit, wrap, persist, sound, skinText, checkinMessage, LW } = ctx;
+const { state, g, text, rect, hit, closeButton, wrap, persist, sound, skinText, checkinMessage, LW } = ctx;
 const today=C.bjDay(Date.now()), can=state.checkin.last!==today, day=state.checkin.index+1;
 const K={ink:'#4a3410',band:'#ffc93c',deep:'#f0a91b',hot:'#ff9f1c',orange:'#ff8a00',cream:'#fff6d6',edge:'#ffe08a',red:'#ff5a3c',note:'#a08a60',faint:'#c2b49a'};
 rect(30,y+14,LW-60,78,R.lg,K.band);
@@ -1697,8 +1701,7 @@ text(`第 ${day} / 7 天 · `,48,y+70,FS.sub,'#fff3c8');
 g.font=FS.sub+'px '+ctx.fontFamily;
 text(can?'今日可签到':'今日已签到',48+g.measureText(`第 ${day} / 7 天 · `).width,y+70,FS.sub,'#fff',true);
 text(`连续 ${state.checkin.index} 天`,LW-96,y+70,FS.sub,'#fff3c8',true,'right');
-rect(LW-92,y+21,44,36,18,'#fffdf5');text('关闭',LW-70,y+39,FS.cap,'#8a6a12',true,'center');
-hit(LW-92,y+21,44,36,closeModal);
+closeButton(LW-92,y+21,44,36,closeModal,'#4a3410');
 const gap=7, tw=(LW-72-3*gap)/4;
 for(let i=0;i<C.CHECKIN_DAYS;i++){
 const x=36+i%4*(tw+gap), yy=y+104+Math.floor(i/4)*100, cx=x+tw/2;
@@ -1873,7 +1876,7 @@ ctx.state=next;ctx.feeding={start:Date.now(),animal:next.animal,icon:snackIcons[
 });
 else rect(x,yy,cardW,54,R.md,'rgba(14,10,8,0.28)');
 });
-button('关闭',36,y+550,LW-72,BTN.lg,()=>show(''),'subtle');
+button('×',36,y+550,LW-72,BTN.lg,()=>show(''),'subtle',24);
 }
 function snackHelp(ctx, y) {
 const { simulationHome, text, wrap, button, show, LW } = ctx;
@@ -4661,4 +4664,4 @@ if (boot) boot.remove();
 console.error(error);
 }
 })();
-;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="8f189a86c0"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
+;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="e87d974944"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();

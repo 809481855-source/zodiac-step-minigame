@@ -46,7 +46,7 @@ function skinDetail(ctx, y) {
   }
 }
 function checkin(ctx, y, h, closeModal) {
-  const { state, g, text, rect, hit, wrap, persist, sound, skinText, checkinMessage, LW } = ctx;
+  const { state, g, text, rect, hit, closeButton, wrap, persist, sound, skinText, checkinMessage, LW } = ctx;
   const today=C.bjDay(Date.now()), can=state.checkin.last!==today, day=state.checkin.index+1;
   const K={ink:'#4a3410',band:'#ffc93c',deep:'#f0a91b',hot:'#ff9f1c',orange:'#ff8a00',cream:'#fff6d6',edge:'#ffe08a',red:'#ff5a3c',note:'#a08a60',faint:'#c2b49a'};
   rect(30,y+14,LW-60,78,R.lg,K.band);
@@ -55,8 +55,7 @@ function checkin(ctx, y, h, closeModal) {
   g.font=FS.sub+'px '+ctx.fontFamily;
   text(can?'今日可签到':'今日已签到',48+g.measureText(`第 ${day} / 7 天 · `).width,y+70,FS.sub,'#fff',true);
   text(`连续 ${state.checkin.index} 天`,LW-96,y+70,FS.sub,'#fff3c8',true,'right');
-  rect(LW-92,y+21,44,36,18,'#fffdf5');text('关闭',LW-70,y+39,FS.cap,'#8a6a12',true,'center');
-  hit(LW-92,y+21,44,36,closeModal);
+  closeButton(LW-92,y+21,44,36,closeModal,'#4a3410');
   const gap=7, tw=(LW-72-3*gap)/4;
   for(let i=0;i<C.CHECKIN_DAYS;i++){
     const x=36+i%4*(tw+gap), yy=y+104+Math.floor(i/4)*100, cx=x+tw/2;

@@ -15,7 +15,7 @@ test('Unconfigured season remains empty and local practice replay survives real 
   assert.ok(s.has('赛季未配置'));
   s.click('运动定制计划');
   assert.ok(s.labels.some(x=>x.text.includes('赛季未配置')));
-  s.click('关闭');s.click('赛事');s.click('开始');s.click('锁定快照 · 开始比赛');s.click('跳过 ›');
+  s.click('×');s.click('赛事');s.click('开始');s.click('锁定快照 · 开始比赛');s.click('跳过 ›');
   const saved=s.saved(), snap=saved.replay.real;
   assert.equal(saved.real,null);assert.ok(snap);
   const reopened=session({raw:JSON.parse(JSON.stringify(saved))});
@@ -204,7 +204,7 @@ test('Exercise allows ten same-sport check-ins a day and blocks the eleventh', (
   for(let i=0;i<C.EXERCISE_LIMIT;i++) {
     s.click('锁定计划');s.advance(30*60000);s.click('选择照片并打卡');
     s.atTime(()=>choose.success({tempFilePaths:['local']}));
-    s.refresh();s.click('关闭');
+    s.refresh();s.click('×');
     if(i<C.EXERCISE_LIMIT-1) s.click('运动定制计划');
   }
   assert.equal(s.saved().real.exercise.counts[season.start],C.EXERCISE_LIMIT);
@@ -218,7 +218,7 @@ test('Exercise and legacy bonus combine without enabling unconfigured ads', () =
   const raw=realSave(7000);raw.real.bonus[season.start]=500;
   const s=session({raw,keyboard:{chooseImage:options=>{choose=options;}}});
   s.click('运动定制计划');s.click('选择运动项目');s.click('篮球');s.click('选定');s.click('锁定计划');s.advance(30*60000);s.click('选择照片并打卡');
-  s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();s.click('关闭');
+  s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();s.click('×');
   assert.ok(s.has('8,000'));assert.ok(s.has('自报估算 500 · 旧奖励 500'));
   assert.equal(s.saved().real.training.points,2);assert.deepEqual(s.saved().real.training.claimed,[season.start]);
   const reopened=session({raw:JSON.parse(JSON.stringify(s.saved()))});
@@ -498,7 +498,7 @@ test('血缘详情只展示已保存的生肖与固定技能，训练师等级�
     assert.ok(s.has('第 1 代 · 虎'));assert.ok(s.has('猛虎启程 · 起跑减少 0.12 秒'));
     assert.ok(s.labels.some(label=>label.text.includes('历史记录只保存生肖')));
     assert.equal(s.labels.some(label=>label.text.includes('退役')),false);
-    s.click('关闭');s.click('查看详情',true);assert.ok(s.has('第 2 代 · 兔'));s.click('关闭');
+    s.click('×');s.click('查看详情',true);assert.ok(s.has('第 2 代 · 兔'));s.click('×');
     s.app.scrollBy(1000,180,400);s.refresh();
     assert.ok(s.has('训练师等级'));assert.ok(s.has('兔 · Lv.1'));
     assert.ok(s.has('本模式本赛季已获得 2 点 · 每 10 点升一级'));
@@ -523,7 +523,7 @@ test('真实广告仅完整关闭时发奖，重复回调不重复发放',()=>{
   s.click('观看广告 0/20');
   s.atTime(()=>onClose({isEnded:false}));s.refresh();
   assert.equal(s.saved().real.adCounts['2026-12-09'],undefined);
-  s.click('关闭');s.click('观看广告 0/20');
+  s.click('×');s.click('观看广告 0/20');
   const close=onClose;
   s.atTime(()=>close({isEnded:true}));s.atTime(()=>close({isEnded:true}));s.refresh();
   assert.equal(s.saved().real.adCounts['2026-12-09'],1);
@@ -577,7 +577,7 @@ test('模拟首页实时奖励与分配独立保存，切换和重启恢复真�
   assert.ok(surface.has('7,999'));now+=1000;refresh();assert.ok(surface.has('8,000'));
   assert.equal(storage['zodiac-simulation-v1'].training.points,2);
   click('可分配 2 点  ›');click('+1');assert.equal(storage['zodiac-simulation-v1'].training.points,1);
-  click('关闭');click('菜单');click('开发模拟设置');click('切回正式模式');
+  click('×');click('菜单');click('开发模拟设置');click('切回正式模式');
   assert.ok(surface.has('1,234'));assert.equal(JSON.stringify(storage['zodiac-five-days-v1']),initial);
   now+=5000;refresh();assert.equal(storage['zodiac-simulation-v1'].days['2026-12-09'],8000);
   app=at(create);refresh();assert.ok(surface.has('1,234'));
@@ -594,9 +594,9 @@ test('开发模拟广告、记录和赛事隔离正式存档与网络',()=>{
   const refresh=()=>at(()=>frame());
   const click=label=>{const {x,y}=surface.label(label);at(()=>app.tap(x,y));refresh();};
   refresh();click('菜单');click('微信运动设置');click('模拟步数 · 独立任务');click('启用开发模拟模式');
-  click('模拟广告 0/20');now+=10000;refresh();click('关闭');
+  click('模拟广告 0/20');now+=10000;refresh();click('×');
   assert.equal(storage['zodiac-simulation-v1'].profile.real.bonus['2026-12-09'],500);
-  click('关闭');
+  click('×');
   click('记录');assert.ok(surface.has('模拟第 1 日'));click('赛事');assert.ok(surface.has('本地模拟赛事'));
   assert.equal(requests,0);assert.equal(JSON.stringify(storage['zodiac-five-days-v1']),initial);
 });
@@ -614,7 +614,7 @@ test('开发模拟模式开放运动计划，打卡计入模拟任务且不写�
   assert.equal(storage['zodiac-simulation-v1'].profile.real.exercise.plan.sport,'篮球');
   now+=30*60000;refresh();click('选择照片并打卡');at(()=>choose.success({tempFilePaths:['local']}));refresh();
   assert.equal(storage['zodiac-simulation-v1'].profile.real.exercise.days['2026-12-09'],500);
-  click('关闭');
+  click('×');
   assert.ok(surface.has('8,100'));assert.ok(surface.has('模拟任务 · 运动补充 500 · 不计入微信运动'));
   assert.equal(storage['zodiac-simulation-v1'].training.points,2);
   assert.equal(JSON.stringify(storage['zodiac-five-days-v1']),initial);
@@ -649,7 +649,7 @@ test('Snacks feed only from inventory and persist independently for each zodiac'
   s.click('点心');s.click('胡萝卜');assert.equal(s.saved().snacks.胡萝卜,0);assert.equal(s.saved().fed.羊,2);
   s.advance(4500);s.click('点心');
   assert.equal(zeroBadges(),C.SNACKS.length);
-  s.click('关闭',true);assert.ok(s.has('羊'));
+  s.click('×',true);assert.ok(s.has('羊'));
 });
 test('Snack inventory lists owned snacks first and dims empty slots', () => {
   const s=session({raw:{version:1,animal:'羊',snacks:{胡萝卜:2,草莓:1}}});
@@ -662,9 +662,9 @@ test('Snack inventory lists owned snacks first and dims empty slots', () => {
 });
 test('Snack help explains availability and returns to the inventory', () => {
   const s=session({raw:{version:1,animal:'羊'}});
-  s.click('点心');assert.equal(s.labels.filter(x=>x.text==='关闭').length,1);
+  s.click('点心');assert.equal(s.labels.filter(x=>x.text==='关闭').length,0);assert.equal(s.labels.filter(x=>x.text==='×').length,1);
   s.click('?');assert.ok(s.has('点心说明'));assert.ok(s.labels.map(x=>x.text).join('').includes('运动计划打卡和完整观看已配置的广告可获得点心'));
-  s.click('返回点心');assert.ok(s.has('胡萝卜'));s.click('关闭');assert.ok(s.has('点心'));
+  s.click('返回点心');assert.ok(s.has('胡萝卜'));s.click('×');assert.ok(s.has('点心'));
 });
 test('Player names validate and persist through the menu and keyboard callbacks', () => {
   assert.equal(C.normalizeState({version:1}).name,'龙');
@@ -867,7 +867,7 @@ test('菜单音量设置分别调节游戏音乐与操作音效，重新进入�
   click('恢复默认');
   assert.ok(surface.has('40%'));assert.ok(surface.has('70%'));
   assert.equal(storage['zodiac-audio-music'],.4);
-  click('关闭');
+  click('×');
   assert.equal(surface.has('游戏音乐'),false);
   app=boot();
   const reopen=label=>{const {x,y}=surface.label(label);app.tap(x,y);frame();};
@@ -914,7 +914,7 @@ test('Home weekday follows Beijing time without displaying simulated steps', () 
   assert.ok(s.has('星期三'));assert.ok(s.has('今天'));assert.ok(s.has('自报估算 0 · 旧奖励 0'));
   assert.equal(s.has('演示第 1 / 5 日'),false);
   assert.ok(s.has('广告未配置'));assert.equal(s.has('同步 3,000 模拟步'),false);
-  s.click('菜单');assert.equal(s.has('推进到下一演示日'),false);s.click('关闭');
+  s.click('菜单');assert.equal(s.has('推进到下一演示日'),false);s.click('×');
   s.advance(1000);assert.ok(s.has('星期四'));
   const sunday=session({raw:{version:1,animal:'狗'},now:Date.parse('2026-12-12T16:00:00Z')});
   assert.ok(sunday.has('星期日'));
@@ -936,7 +936,7 @@ test('Legacy saves and replays survive while simulated progress remains hidden',
   const snap={version:1,seed:20261209,animal:'虎',mode:'demo',total:100,train:0,timing:0};
   const raw={version:1,demo:{today:4,days:{'2000-01-05':10000}},replay:{demo:snap}};
   const s=session({raw});assert.ok(s.has('赛季未配置'));
-  s.click('菜单');assert.equal(s.has('推进到下一演示日'),false);s.click('关闭');
+  s.click('菜单');assert.equal(s.has('推进到下一演示日'),false);s.click('×');
   s.click('血缘');s.app.scrollBy(1000,180,400);s.refresh();s.click('更换配色');s.click('樱粉');s.click('使用此配色');s.click('确认使用');
   assert.deepEqual(s.saved().demo.days,raw.demo.days);
   assert.deepEqual(C.race(C.normalizeState(s.saved()).replay.demo),C.race({...snap,color:'original'}));
@@ -956,9 +956,9 @@ test('White Canvas UI runs at both phone sizes; all five slots, genuine records,
     for(const name of ['生肖','记录','赛事','血缘','战报']) assert.ok(s.label(name,true).y>height-68*k);
     assert.ok(s.label('广告未配置').y<height-68*k);
     s.click('菜单');s.click('微信运动设置');assert.ok(s.has('微信运动连接'));
-    s.click('关闭');assert.ok(s.has('可分配 2 点  ›'));
+    s.click('×');assert.ok(s.has('可分配 2 点  ›'));
     s.click('记录');assert.ok(s.has('十五日记录'));assert.ok(s.has('8,000'));assert.ok(s.has('/ 8,000'));assert.ok(s.has('/ 9,500'));assert.ok(s.has('—'));
-    s.click('赛事');s.click('开始');s.click('分配训练点 · 剩余 2');s.click('+1');s.click('关闭');s.click('坡道');s.click('锁定快照 · 开始比赛');
+    s.click('赛事');s.click('开始');s.click('分配训练点 · 剩余 2');s.click('+1');s.click('×');s.click('坡道');s.click('锁定快照 · 开始比赛');
     assert.ok(s.has('出发编号'));assert.ok(s.has('0.00s'));assert.equal(s.has('血缘'),false);
     assert.equal(s.pictures.length,12);assert.ok(s.pictures.every(im=>C.ZODIAC.includes(im.animal)));
     assert.ok(s.pictures.some(im=>im.animal==='狗'&&im.id==='mint'));
