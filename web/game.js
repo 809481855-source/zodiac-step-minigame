@@ -758,7 +758,7 @@ const by=ay+204, btnH=54, gap=12;
 const leftW=Math.round((LW-26-gap)*.54), rightX=13+leftW+gap, rightW=LW-26-gap-leftW;
 adButton(13,by,leftW,btnH);
 button('运动定制计划',rightX,by,rightW,btnH,()=>{ctx.exerciseMessage='';show('exercise');},'blue');
-text(simulationHome?'模拟广告 · 奖励仅限模拟':rewardedAdUnitId?'完整观看后领取奖励':'广告未配置，不发放奖励',13+leftW/2,by+45,FS.cap,B.dim,false,'center');
+text(simulationHome?'模拟广告 · 奖励仅限模拟':rewardedAdUnitId?'完整观看后领取奖励':'广告未配置，不发放奖励',13+leftW/2,by+btnH+16,FS.cap,B.dim,false,'center');
 if(elapsed>=feedBubbleStart && elapsed<feedDuration) {
 const pop=Math.min(1,(elapsed-feedBubbleStart)/200);
 g.save();g.globalAlpha=pop*Math.min(1,(feedDuration-elapsed)/300);
@@ -4629,4 +4629,4 @@ if (boot) boot.remove();
 console.error(error);
 }
 })();
-;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="b3e61b4e40"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
+;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="4ecc7d27fa"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
