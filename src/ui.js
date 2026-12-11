@@ -433,9 +433,9 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     if(page==='race') {
       if(!result) return raceMode==='event'?700:624;
       if(started||awardsAt) return H;
-      return raceMode==='event'?95+360+result.runners.length*32+24:95+285+result.runners.length*32;
+      return raceMode==='event'?95+360+result.runners.length*34+24:95+285+result.runners.length*34;
     }
-    return state.replay[state.mode]?95+276+C.fieldSize(state.replay[state.mode].field)*32:332;
+    return state.replay[state.mode]?95+276+C.fieldSize(state.replay[state.mode].field)*34:332;
   }
   function setScroll(next) {
     if(modal==='sports') modalScroll=Math.max(0,Math.min(next,Math.max(0,Math.ceil(C.SPORTS.length/2)*206-14-Math.max(0,(H-80)-104))));

@@ -19,16 +19,16 @@ function standings(ctx, r, y) {
   const { state, text, rect, g, fontFamily, LW } = ctx;
   text('终点排名 / 分段耗时',20,y,FS.h3,B.light,true);
   r.ranks.forEach((runner,i)=>{
-    const top=y+14+i*32;
-    rect(20,top,LW-40,28,10,runner.id==='you'?'#f9e8ef':'#f8f3e8');
-    text(rankNum(i+1),36,top+14,FS.sub,runnerInk(runner),true);
+    const top=y+14+i*34;
+    rect(20,top,LW-40,30,10,runner.id==='you'?'#f9e8ef':'#f8f3e8');
+    text(rankNum(i+1),36,top+15,FS.sub,runnerInk(runner),true);
     const name=runner.id==='you'?`${state.name} · ${runner.animal}`:runner.name;
     g.font='bold '+FS.body+'px '+fontFamily;
     let shortened=name;
-    while(shortened && g.measureText(shortened+(shortened===name?'':'…')).width>76) shortened=Array.from(shortened).slice(0,-1).join('');
-    text(shortened+(shortened===name?'':'…'),60,top+14,FS.body,B.light,true);
-    text(runner.splits.map(ticks).join(' / '),140,top+14,FS.sub,B.dim);
-    text(ticks(runner.ms),LW-36,top+14,FS.h3,runnerInk(runner),true,'right');
+    while(shortened && g.measureText(shortened+(shortened===name?'':'…')).width>84) shortened=Array.from(shortened).slice(0,-1).join('');
+    text(shortened+(shortened===name?'':'…'),60,top+15,FS.body,B.light,true);
+    text(runner.splits.map(ticks).join(' / '),148,top+15,FS.sub,B.dim);
+    text(ticks(runner.ms),LW-36,top+15,FS.h3,runnerInk(runner),true,'right');
   });
 }
 function grassRace(ctx, raceTime) {
