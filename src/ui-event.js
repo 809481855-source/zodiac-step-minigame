@@ -23,92 +23,93 @@ function eventPage(ctx, now) {
   const y = 88, { info, store, group, track, status, steps } = ev;
   const ready = !!store.ready, done = !!store.result;
   const board = BOTS.roster(info.key, E.GROUPS.indexOf(group), done ? store.result.ms : null);
-  rect(20, y, LW - 40, 196, R.lg, '#fdf4e6', B.line);
+  rect(20, y, LW - 40, 202, R.lg, '#fdf4e6', B.line);
   const tag = simulationHome ? (ready ? '已就绪' : '本地模拟赛事') : ready ? '已就绪' : status === 'upcoming' ? '报名中' : status === 'open' ? '开赛中' : '已结束';
   pill(tag, 34, y + 16, tag === '本地模拟赛事' ? 88 : 58, B.blush, B.pink);
   const clock = status === 'sim' ? '模拟 · 随时开赛' : status === 'upcoming' ? '距开赛 ' + E.countdown(info.raceAt - now) : status === 'open' ? '进行中 · 剩 ' + E.countdown(info.raceAt + 6 * 3600000 - now) : '本周已结束';
-  text(clock, LW - 36, y + 28, 11, B.dim, true, 'right');
-  text(`第 ${info.weekNo} 周 · ${E.TRACKS[track]}`, 36, y + 56, 19, B.pink, true);
-  text(`周日 20:00 · 12 道 · 约 60 秒 · 场地 ${ev.field}`, 36, y + 78, 11, B.dim);
-  rule(36, y + 90, LW - 36, y + 90, B.line);
-  text(`步数分组 · ${group.name}（本周 ${num(steps)} 步）`, 36, y + 108, 13, B.light, true);
-  text(done ? `本周最佳 · 第 ${store.result.best} 名 · 奖励已发放` : '奖励：训练点 +1 · 点心 ×1（完赛发放）', 36, y + 128, 11, B.dim);
+  text(clock, LW - 36, y + 28, FS.cap, B.dim, true, 'right');
+  text(`第 ${info.weekNo} 周 · ${E.TRACKS[track]}`, 36, y + 58, 20, B.pink, true);
+  text(`周日 20:00 · 12 道 · 约 60 秒 · 场地 ${ev.field}`, 36, y + 82, FS.cap, B.dim);
+  rule(36, y + 96, LW - 36, y + 96, B.line);
+  text(`步数分组 · ${group.name}（本周 ${num(steps)} 步）`, 36, y + 114, FS.sub, B.light, true);
+  text(done ? `本周最佳 · 第 ${store.result.best} 名 · 奖励已发放` : '奖励：训练点 +1 · 点心 ×1（完赛发放）', 36, y + 136, FS.cap, B.dim);
   const main = eventPrimary(ctx, ev);
-  button(main.label, 34, y + 140, LW - 68, 44, main.action, main.kind);
-  // 三个入口卡片统一版式：标题 +22、说明 +44、按钮 +62（高 40），卡片高 114、卡片间距 12。
-  const CARD_H = 114, CARD_GAP = 12;
-  let cy = 296;
+  button(main.label, 34, y + 146, LW - 68, BTN.sm, main.action, main.kind);
+  // 三个入口卡片统一版式：标题 +22、说明 +46、按钮 +66（高 44），卡片高 122、卡片间距 12。
+  const CARD_H = 122, CARD_GAP = 12;
+  let cy = 302;
   card(20, cy, LW - 40, CARD_H, R.lg);
   text('本地练习赛 · 虚拟对手', 36, cy + 22, FS.h2, B.light, true);
-  text('当前训练数据 · 11 位虚拟对手 · 不计入赛事', 36, cy + 44, 11, B.dim);
-  button('开始', 36, cy + 62, LW - 72, 40, () => { ctx.raceMode = 'practice'; ctx.result = null; go('race'); }, 'outline');
+  text('当前训练数据 · 11 位虚拟对手 · 不计入赛事', 36, cy + 46, FS.cap, B.dim);
+  button('开始', 36, cy + 66, LW - 72, BTN.sm, () => { ctx.raceMode = 'practice'; ctx.result = null; go('race'); }, 'outline');
   cy += CARD_H + CARD_GAP;
   card(20, cy, LW - 40, CARD_H, R.lg);
   text(simulationHome ? '好友房 · 本地模拟' : '好友赛 · 线上', 36, cy + 22, FS.h2, B.light, true);
   if (simulationHome) {
     const room = store.friend;
     if (!room) {
-      text('6 位房间码 · 最多 12 人 · 成绩不上传', 36, cy + 44, 11, B.dim);
-      button('创建好友房', 36, cy + 62, LW - 72, 40, () => createFriendRoom(ctx), 'primary');
+      text('6 位房间码 · 最多 12 人 · 成绩不上传', 36, cy + 46, FS.cap, B.dim);
+      button('创建好友房', 36, cy + 66, LW - 72, BTN.sm, () => createFriendRoom(ctx), 'primary');
     } else {
       const left = room.at - now;
-      text(`房间码 ${room.code} · ${room.seats.length} / 12 已就绪`, 36, cy + 44, 11, B.dim);
-      text(left > 0 ? '距开赛 ' + E.countdown(left) : '已到开赛时间', LW - 36, cy + 22, 11, B.dim, true, 'right');
+      text(`房间码 ${room.code} · ${room.seats.length} / 12 已就绪`, 36, cy + 46, FS.cap, B.dim);
+      text(left > 0 ? '距开赛 ' + E.countdown(left) : '已到开赛时间', LW - 36, cy + 22, FS.cap, B.dim, true, 'right');
       const bw = (LW - 72 - 10) / 2;
-      button(left > 0 ? '立即开赛' : '进入好友赛', 36, cy + 62, bw, 40, () => startFriendRace(ctx), 'primary');
-      button('解散房间', 36 + bw + 10, cy + 62, bw, 40, () => { ctx.weekCache.data.friend = null; saveWeekStore(ctx); }, 'outline');
+      button(left > 0 ? '立即开赛' : '进入好友赛', 36, cy + 66, bw, BTN.sm, () => startFriendRace(ctx), 'primary');
+      button('解散房间', 36 + bw + 10, cy + 66, bw, BTN.sm, () => { ctx.weekCache.data.friend = null; saveWeekStore(ctx); }, 'outline');
     }
   } else {
-    text('通过邀请码参加，名次由服务端结算', 36, cy + 44, 11, B.dim);
-    button('好友赛 · 线上邀请码', 36, cy + 62, LW - 72, 40, () => { ctx.eventKind = 'friend'; go('lobby'); }, 'primary');
+    text('通过邀请码参加，名次由服务端结算', 36, cy + 46, FS.cap, B.dim);
+    button('好友赛 · 线上邀请码', 36, cy + 66, LW - 72, BTN.sm, () => { ctx.eventKind = 'friend'; go('lobby'); }, 'primary');
   }
   cy += CARD_H + CARD_GAP;
   card(20, cy, LW - 40, CARD_H, R.lg);
   text(simulationHome ? '线上赛事 · 正式模式可用' : '线上步数赛事', 36, cy + 22, FS.h2, B.light, true);
-  text(simulationHome ? '模拟模式不连接服务，成绩不上传' : '全国赛 / 省赛 / 日赛 · 服务端结算', 36, cy + 44, 11, B.dim);
-  button(simulationHome ? '查看赛事说明' : '进入线上赛事', 36, cy + 62, LW - 72, 40, () => go('lobby'), 'outline');
+  text(simulationHome ? '模拟模式不连接服务，成绩不上传' : '全国赛 / 省赛 / 日赛 · 服务端结算', 36, cy + 46, FS.cap, B.dim);
+  button(simulationHome ? '查看赛事说明' : '进入线上赛事', 36, cy + 66, LW - 72, BTN.sm, () => go('lobby'), 'outline');
   cy += CARD_H + CARD_GAP;
   if (done) {
     const groupRank = store.result.groupRank || store.result.rank;
     const groupSize = store.result.groupSize || board.size;
-    card(20, cy, LW - 40, 96, R.lg, '#fdf4e6');
+    card(20, cy, LW - 40, 106, R.lg, '#fdf4e6');
     text('本周成绩', 36, cy + 22, FS.h3, B.light, true);
-    text(`第 ${store.result.rank} 名 · 同组第 ${groupRank}`, 36, cy + 48, 18, B.pink, true);
-    text(`12 道 · ${num(groupSize)} 人参赛 · ${E.TRACKS[store.result.track] || ''}`, 36, cy + 72, 11, B.dim);
-    button('查看复盘', LW - 144, cy + 18, 108, 40, () => go('review'), 'primary');
+    text(`第 ${store.result.rank} 名 · 同组第 ${groupRank}`, 36, cy + 52, 20, B.pink, true);
+    text(`12 道 · ${num(groupSize)} 人参赛 · ${E.TRACKS[store.result.track] || ''}`, 36, cy + 78, FS.cap, B.dim);
+    button('查看复盘', LW - 150, cy + 18, 114, BTN.sm, () => go('review'), 'primary');
   } else {
     wrap(ctx.weekNote || '每周日 20:00 自动开赛；开赛前锁定训练、技能与出招快照。', 20, cy + 5, LW - 40, 18, B.dim, FS.cap);
   }
-  const by = cy + 112;
+  const by = cy + 122;
   text(`同组排行 · ${group.name}`, 20, by, FS.h2, B.light, true);
   text(`${num(board.size)} 人参赛 · 在线 ${num(board.online)}`, LW - 36, by, FS.cap, B.dim, true, 'right');
-  const listH = 40 + board.top.length * 30 + 30;
+  const ROW = 34;
+  const listH = 40 + board.top.length * ROW + 30;
   rect(20, by + 18, LW - 40, listH, R.lg, B.panel, B.line);
   board.top.forEach((item, i) => {
-    const ty = by + 18 + 26 + i * 30;
-    if (i % 2 === 0) rect(26, ty - 13, LW - 52, 26, R.sm, '#f8f3e8');
+    const ty = by + 18 + 28 + i * ROW;
+    if (i % 2 === 0) rect(26, ty - 15, LW - 52, 30, R.sm, '#f8f3e8');
     text(String(i + 1).padStart(2, '0'), 36, ty, FS.cap, i < 3 ? B.pink : B.faint, true);
-    text(item.name, 64, ty, FS.cap, B.light);
+    text(item.name, 64, ty, FS.sub, B.light, true);
     text(item.animal, LW - 200, ty, FS.cap, B.dim);
-    text(ticks(item.ms), LW - 130, ty, FS.cap, B.pink, true);
+    text(ticks(item.ms), LW - 130, ty, FS.sub, B.pink, true);
     text(`${num(item.steps)} 步`, LW - 36, ty, FS.cap, B.dim, false, 'right');
   });
-  const yourY = by + 18 + 26 + board.top.length * 30;
+  const yourY = by + 18 + 28 + board.top.length * ROW;
   if (done) {
-    rect(26, yourY - 13, LW - 52, 26, R.sm, '#fde8f0');
+    rect(26, yourY - 15, LW - 52, 30, R.sm, '#fde8f0');
     text(`第 ${store.result.groupRank || store.result.rank} 名`, 36, yourY, FS.cap, B.pink, true);
-    text('你', 128, yourY, FS.cap, B.pink, true);
-    text(ticks(store.result.ms), LW - 130, yourY, FS.cap, B.pink, true);
+    text('你', 128, yourY, FS.sub, B.pink, true);
+    text(ticks(store.result.ms), LW - 130, yourY, FS.sub, B.pink, true);
     text(`${num(store.result.groupSize || board.size)} 人同组`, LW - 36, yourY, FS.cap, B.dim, false, 'right');
   } else {
     text('你还没参赛 · 完赛后这里显示同组名次', 36, yourY, FS.cap, B.dim);
   }
-  const feedTop = by + 18 + listH + 26;
+  const feedTop = by + 18 + listH + 28;
   text('刚刚完赛', 20, feedTop, FS.h2, B.light, true);
   const feed = BOTS.feed(info.key, now, E.GROUPS.indexOf(group));
-  rect(20, feedTop + 16, LW - 40, 96, R.lg, B.panel, B.line);
+  rect(20, feedTop + 16, LW - 40, 110, R.lg, B.panel, B.line);
   feed.forEach((item, i) => {
-    text(`「${item.name}」 ${item.animal} · ${ticks(item.ms)}`, 36, feedTop + 40 + i * 26, FS.sub, B.dim);
+    text(`「${item.name}」 ${item.animal} · ${ticks(item.ms)}`, 36, feedTop + 44 + i * 30, FS.sub, B.dim);
   });
 }
 function eventPrep(ctx) {
