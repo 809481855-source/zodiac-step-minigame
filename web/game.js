@@ -1826,7 +1826,7 @@ text(`${state.animal} · 可分配 ${currentTraining().points} 点 · 每次加 
 const attributeScale=C.ATTRIBUTE_CAPS[0];
 const btnX=LW-86, valueRight=btnX-8, barW=Math.max(60,valueRight-176);
 C.ATTRIBUTES.forEach((label,i)=>{
-const yy=y+90+i*54, value=currentAttributes()[i];
+const yy=y+92+i*56, value=currentAttributes()[i];
 text(label,36,yy+20,FS.body,B.light,true);
 rect(124,yy+14,barW,12,6,'#f4eee2');
 if(value>0) rect(124,yy+14,Math.max(3,barW*Math.min(value/attributeScale,1)),12,6,['#edb9c5','#aad9cb','#ecc999','#bcb6df','#a9cfe0','#e0be65'][i]);
@@ -1839,8 +1839,8 @@ hit(24,yy-6,LW-118,46,()=>{ctx.wisdomFrom='training';show('wisdomHelp');});
 }
 text(num(value),valueRight,yy+20,FS.h3,B.light,true,'right');
 });
-text(`基础属性 + 已分配点；满格代表 ${attributeScale}。`,36,y+433,FS.cap,B.dim);
-text(simulationHome?'模拟训练点独立保存，不影响真实奖励。':'每日达标得 2 点；智慧只能由运动计划完美完成获得。',36,y+454,FS.cap,B.dim);
+text(`基础属性 + 已分配点；满格代表 ${attributeScale}。`,36,y+445,FS.cap,B.dim);
+text(simulationHome?'模拟训练点独立保存，不影响真实奖励。':'每日达标得 2 点；智慧只能由运动计划完美完成获得。',36,y+466,FS.cap,B.dim);
 }
 function snackOrder(state) {
 const list=C.SNACKS.map((name,index)=>({name,index,count:state.snacks[name]||0}));
@@ -4630,4 +4630,4 @@ if (boot) boot.remove();
 console.error(error);
 }
 })();
-;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="59362afb95"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
+;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="253d8a58e7"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();

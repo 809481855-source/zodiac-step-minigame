@@ -8,7 +8,7 @@ function training(ctx, y) {
   const attributeScale=C.ATTRIBUTE_CAPS[0];
   const btnX=LW-86, valueRight=btnX-8, barW=Math.max(60,valueRight-176);
   C.ATTRIBUTES.forEach((label,i)=>{
-    const yy=y+90+i*54, value=currentAttributes()[i];
+    const yy=y+92+i*56, value=currentAttributes()[i];
     text(label,36,yy+20,FS.body,B.light,true);
     rect(124,yy+14,barW,12,6,'#f4eee2');
     if(value>0) rect(124,yy+14,Math.max(3,barW*Math.min(value/attributeScale,1)),12,6,['#edb9c5','#aad9cb','#ecc999','#bcb6df','#a9cfe0','#e0be65'][i]);
@@ -22,8 +22,8 @@ function training(ctx, y) {
     }
     text(num(value),valueRight,yy+20,FS.h3,B.light,true,'right');
   });
-  text(`基础属性 + 已分配点；满格代表 ${attributeScale}。`,36,y+433,FS.cap,B.dim);
-  text(simulationHome?'模拟训练点独立保存，不影响真实奖励。':'每日达标得 2 点；智慧只能由运动计划完美完成获得。',36,y+454,FS.cap,B.dim);
+  text(`基础属性 + 已分配点；满格代表 ${attributeScale}。`,36,y+445,FS.cap,B.dim);
+  text(simulationHome?'模拟训练点独立保存，不影响真实奖励。':'每日达标得 2 点；智慧只能由运动计划完美完成获得。',36,y+466,FS.cap,B.dim);
 }
 // 有库存的点心排在前面，其余按原顺序补位，避免每次喂养后位置乱跳
 function snackOrder(state) {
