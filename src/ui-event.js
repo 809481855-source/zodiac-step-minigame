@@ -107,10 +107,14 @@ function eventPage(ctx, now) {
   const feedTop = by + 18 + listH + 28;
   text('刚刚完赛', 20, feedTop, FS.h2, B.light, true);
   const feed = BOTS.feed(info.key, now, E.GROUPS.indexOf(group));
-  rect(20, feedTop + 16, LW - 40, 110, R.lg, B.panel, B.line);
+  // 卡片高度按实际条目数计算，行距 30、上下留白 44/22，避免最后一行被裁掉。
+  const feedH = 44 + Math.max(0, feed.length - 1) * 30 + 22;
+  rect(20, feedTop + 16, LW - 40, feedH, R.lg, B.panel, B.line);
   feed.forEach((item, i) => {
     text(`「${item.name}」 ${item.animal} · ${ticks(item.ms)}`, 36, feedTop + 44 + i * 30, FS.sub, B.dim);
   });
+  // 页面滚动高度按真实排版结果回写，列表人数变化时不会多滚或少滚。
+  ctx.eventContentHeight = feedTop + 16 + feedH + 20;
 }
 function eventPrep(ctx) {
   const { state, header, rect, text, rule, button, choose, show, persist, wrap, LW } = ctx;

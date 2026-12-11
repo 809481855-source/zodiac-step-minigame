@@ -419,16 +419,16 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     finally {doing=false;}
   }
   const fullPage = () => page==='loading'||page==='login'||page==='welcome'||page==='preview'||(page==='race'&&!!(started||awardsAt));
-  const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:484,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
+  const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:496,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
   function contentHeight() {
     if(page==='welcome') return Math.max(40,Math.min(102,H*.12))+630;
     if(page==='preview') return Math.max(15,Math.min(65,H*.077))+679;
-    if(page==='home') return Math.min(757+grow+home.noteExtra(ctx),Math.max(0,H-NAV));
+    if(page==='home') return Math.min(765+grow+home.noteExtra(ctx),Math.max(0,H-NAV));
     if(page==='loading'||page==='login') return H;
-    if(page==='records') return 377+C.SEASON_DAYS*52;
+    if(page==='records') return 389+C.SEASON_DAYS*52;
     if(page==='codex') return 412+home.learnedHeight(state)+38+Math.max(110,64+state.lineage.length*54)+312;
     if(page==='lobby') return simulationHome?620:(ranking?Math.max(520,487+ranking.results.length*42):Math.max(550,500+(eventKind==='friend'?50:0)+events.filter(e=>e.kind===eventKind).length*117));
-    if(page==='event') return 1221;
+    if(page==='event') return ctx.eventContentHeight || 1242;
     if(page==='review') return 752;
     if(page==='race') {
       if(!result) return raceMode==='event'?700:624;

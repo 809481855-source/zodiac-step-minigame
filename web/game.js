@@ -414,16 +414,16 @@ state=next; modal=''; status=`${payload.date} 已记入 ${next.real.days[payload
 finally {doing=false;}
 }
 const fullPage = () => page==='loading'||page==='login'||page==='welcome'||page==='preview'||(page==='race'&&!!(started||awardsAt));
-const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:484,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
+const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:496,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
 function contentHeight() {
 if(page==='welcome') return Math.max(40,Math.min(102,H*.12))+630;
 if(page==='preview') return Math.max(15,Math.min(65,H*.077))+679;
-if(page==='home') return Math.min(757+grow+home.noteExtra(ctx),Math.max(0,H-NAV));
+if(page==='home') return Math.min(765+grow+home.noteExtra(ctx),Math.max(0,H-NAV));
 if(page==='loading'||page==='login') return H;
-if(page==='records') return 377+C.SEASON_DAYS*52;
+if(page==='records') return 389+C.SEASON_DAYS*52;
 if(page==='codex') return 412+home.learnedHeight(state)+38+Math.max(110,64+state.lineage.length*54)+312;
 if(page==='lobby') return simulationHome?620:(ranking?Math.max(520,487+ranking.results.length*42):Math.max(550,500+(eventKind==='friend'?50:0)+events.filter(e=>e.kind===eventKind).length*117));
-if(page==='event') return 1221;
+if(page==='event') return ctx.eventContentHeight || 1242;
 if(page==='review') return 752;
 if(page==='race') {
 if(!result) return raceMode==='event'?700:624;
@@ -1084,10 +1084,12 @@ text('你还没参赛 · 完赛后这里显示同组名次', 36, yourY, FS.cap, 
 const feedTop = by + 18 + listH + 28;
 text('刚刚完赛', 20, feedTop, FS.h2, B.light, true);
 const feed = BOTS.feed(info.key, now, E.GROUPS.indexOf(group));
-rect(20, feedTop + 16, LW - 40, 110, R.lg, B.panel, B.line);
+const feedH = 44 + Math.max(0, feed.length - 1) * 30 + 22;
+rect(20, feedTop + 16, LW - 40, feedH, R.lg, B.panel, B.line);
 feed.forEach((item, i) => {
 text(`「${item.name}」 ${item.animal} · ${ticks(item.ms)}`, 36, feedTop + 44 + i * 30, FS.sub, B.dim);
 });
+ctx.eventContentHeight = feedTop + 16 + feedH + 20;
 }
 function eventPrep(ctx) {
 const { state, header, rect, text, rule, button, choose, show, persist, wrap, LW } = ctx;
@@ -4630,4 +4632,4 @@ if (boot) boot.remove();
 console.error(error);
 }
 })();
-;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="9fd32d8524"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
+;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="b850d0bd24"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
