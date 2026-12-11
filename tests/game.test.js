@@ -159,7 +159,7 @@ test('Exercise selection scrolls to new sports and preserves locked plans across
   s.click('锁定计划');assert.equal(s.saved().real.exercise.plan.sport,'徒步');
   const reopened=session({raw:JSON.parse(JSON.stringify(s.saved())),keyboard:{chooseImage:options=>{choose=options;}}});
   reopened.click('运动定制计划');assert.ok(reopened.has('已锁定：徒步 · 30 分钟'));
-  reopened.advance(30*60000);reopened.click('选择照片并打卡');reopened.atTime(()=>choose.success({tempFilePaths:['local']}));reopened.refresh();
+  reopened.advance(30*60000);reopened.click('选择照片并打卡');reopened.click('我承诺真实运动 · 选择照片');reopened.atTime(()=>choose.success({tempFilePaths:['local']}));reopened.refresh();
   assert.equal(reopened.saved().real.exercise.days[season.start],500);
   assert.equal(reopened.saved().real.exercise.plan,null);
   for(const sport of ['篮球','羽毛球','足球','乒乓球','游泳']) {
@@ -174,9 +174,9 @@ test('Exercise UI keeps locked plan after photo cancellation and completes only 
   s.click('选择运动项目');s.click('篮球');s.click('选定');s.click('锁定计划');
   assert.equal(s.saved().real.exercise.plan.sport,'篮球');
   s.refresh();assert.ok(s.has('倒计时中…'));s.advance(30*60000);
-  s.click('选择照片并打卡');s.atTime(()=>choose.fail());s.refresh();
+  s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.fail());s.refresh();
   assert.ok(s.saved().real.exercise.plan);assert.deepEqual(s.saved().real.exercise.days,{});
-  s.click('选择照片并打卡');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
   assert.equal(s.saved().real.exercise.days[season.start],500);
   assert.equal(s.saved().real.exercise.plan,null);
   assert.ok(s.has('今日 1/10 次'));
@@ -192,7 +192,7 @@ test('Exercise countdown gates check-in and early stop settles by elapsed ratio'
   s.click('确认结束');
   assert.ok(s.labels.some(x=>x.text.includes('已提前结束运动')));
   assert.ok(s.has('已结束 · 00:00:00'));
-  s.click('选择照片并打卡');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
   assert.equal(s.saved().real.exercise.days[season.start],166);
   assert.equal(s.saved().real.exercise.counts[season.start],1);
   assert.ok(s.labels.some(x=>x.text.includes('补充步数 +166')));
@@ -202,7 +202,7 @@ test('Exercise allows ten same-sport check-ins a day and blocks the eleventh', (
   const s=session({raw:realSave(),keyboard:{chooseImage:options=>{choose=options;}}});
   s.click('运动定制计划');s.click('选择运动项目');s.click('篮球');s.click('选定');
   for(let i=0;i<C.EXERCISE_LIMIT;i++) {
-    s.click('锁定计划');s.advance(30*60000);s.click('选择照片并打卡');
+    s.click('锁定计划');s.advance(30*60000);s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');
     s.atTime(()=>choose.success({tempFilePaths:['local']}));
     s.refresh();s.click('×');
     if(i<C.EXERCISE_LIMIT-1) s.click('运动定制计划');
@@ -217,7 +217,7 @@ test('Exercise and legacy bonus combine without enabling unconfigured ads', () =
   let choose;
   const raw=realSave(7000);raw.real.bonus[season.start]=500;
   const s=session({raw,keyboard:{chooseImage:options=>{choose=options;}}});
-  s.click('运动定制计划');s.click('选择运动项目');s.click('篮球');s.click('选定');s.click('锁定计划');s.advance(30*60000);s.click('选择照片并打卡');
+  s.click('运动定制计划');s.click('选择运动项目');s.click('篮球');s.click('选定');s.click('锁定计划');s.advance(30*60000);s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');
   s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();s.click('×');
   assert.ok(s.has('8,000'));assert.ok(s.has('自报估算 500 · 旧奖励 500'));
   assert.equal(s.saved().real.training.points,2);assert.deepEqual(s.saved().real.training.claimed,[season.start]);
@@ -233,10 +233,55 @@ test('Exercise finished after midnight settles into the new day only', () => {
   const s=session({raw,now:Date.parse('2026-12-09T15:59:55Z'),keyboard:{chooseImage:options=>{choose=options;}}});
   s.click('运动定制计划');s.click('选择运动项目');s.click('篮球');s.click('选定');s.click('锁定计划');
   s.advance(30*60000);s.refresh();
-  s.click('选择照片并打卡');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
   assert.deepEqual(Object.keys(s.saved().real.exercise.days),['2026-12-10']);
   assert.equal(s.saved().real.exercise.days['2026-12-10'],500);
   assert.equal(s.saved().real.exercise.plan,null);
+});
+test('打卡前必须确认照片规则，缺少拍摄时间不会发奖', () => {
+  let choose;
+  const s=session({raw:realSave(),keyboard:{chooseImage:options=>{choose=options;}},photo:()=>Uint8Array.from([0xff,0xd8,0xff,0xd9])});
+  s.click('运动定制计划');s.click('选择运动项目');s.click('篮球');s.click('选定');s.click('锁定计划');s.advance(30*60000);s.refresh();
+  s.click('选择照片并打卡');
+  assert.ok(s.has('打卡照片要求'));assert.ok(s.has('我承诺真实运动 · 选择照片'));
+  s.click('返回');assert.equal(s.has('打卡照片要求'),false);
+  s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');
+  s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  assert.ok(s.labels.some(x=>x.text.includes('照片缺少拍摄时间')));
+  assert.deepEqual(s.saved().real.exercise.days,{});
+  assert.deepEqual(s.saved().real.exercise.photos,[]);
+});
+test('同一张照片不能重复打卡，成功时记录拍摄时间与指纹', () => {
+  let choose;
+  const start=Date.parse('2026-12-09T10:00Z');
+  const s=session({raw:realSave(),keyboard:{chooseImage:options=>{choose=options;}},photo:()=>exifJpeg(start+30*60000)});
+  s.click('运动定制计划');s.click('选择运动项目');s.click('篮球');s.click('选定');s.click('锁定计划');s.advance(30*60000);s.refresh();
+  s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  assert.equal(s.saved().real.exercise.counts[season.start],1);
+  assert.equal(s.saved().real.exercise.photos.length,1);
+  assert.ok(s.labels.some(x=>x.text.includes('打卡完成（2026-12-09 18:30）')));
+  s.click('×');s.click('运动定制计划');s.click('锁定计划');s.advance(30*60000);s.refresh();
+  s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  assert.ok(s.labels.some(x=>x.text.includes('之前的打卡')));
+  assert.equal(s.saved().real.exercise.counts[season.start],1);
+});
+test('退出游戏后重新进入，倒计时按墙钟结算且奖励不缩水', () => {
+  let choose;
+  const start=Date.parse('2026-12-09T10:00Z');
+  const s=session({raw:realSave(),keyboard:{chooseImage:options=>{choose=options;}},now:start});
+  s.click('运动定制计划');s.click('选择运动项目');s.click('篮球');s.click('选定');s.click('锁定计划');
+  s.refresh();assert.ok(s.has('计时按手机时间计算，退出游戏也会继续计时'));
+  const saved=JSON.parse(JSON.stringify(s.saved()));
+  assert.equal(saved.real.exercise.plan.start,start);
+  assert.equal(saved.real.exercise.plan.end,null);
+  // 两小时后再进入：中间没有任何一帧推进计时
+  const reopened=session({raw:saved,now:start+2*3600000,keyboard:{chooseImage:options=>{choose=options;}},photo:()=>exifJpeg(start+15*60000)});
+  reopened.click('运动定制计划');
+  assert.equal(reopened.saved().real.exercise.plan.end,start+30*60000);
+  assert.ok(reopened.has('已结束 · 00:00:00'));
+  reopened.click('选择照片并打卡');reopened.click('我承诺真实运动 · 选择照片');reopened.atTime(()=>choose.success({tempFilePaths:['local']}));reopened.refresh();
+  assert.equal(reopened.saved().real.exercise.days[season.start],500);
+  assert.equal(reopened.saved().real.training.attributes[C.WISDOM],4);
 });
 test('Ad snack weighted intervals include every boundary without changing other rewards', () => {
   const state=C.normalizeState({version:1});
@@ -458,11 +503,47 @@ const mockCanvas = () => {
   };
   return {api,labels,pictures,fills,has,label};
 };
-function session({ width=390,height=844,top=0,bottom=0,raw,keyboard={},rewardedAdUnitId,now=Date.parse('2026-12-09T10:00Z') }={}) {
+// 构造带 EXIF 的最小 JPEG：DateTimeOriginal 按北京时间写入，用来模拟手机相机原图。
+const exifJpeg = (ms, gps) => {
+  const date = new Date(ms + 8 * 3600 * 1000), pad = n => String(n).padStart(2, '0');
+  const stamp = `${date.getUTCFullYear()}:${pad(date.getUTCMonth() + 1)}:${pad(date.getUTCDate())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
+  const tiff = [];
+  const le16 = v => tiff.push(v & 255, (v >> 8) & 255);
+  const le32 = v => tiff.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255);
+  const entry = (tag, type, count, value) => { le16(tag); le16(type); le32(count); le32(value); };
+  const ifd0 = 1 + (gps ? 1 : 0), ifd0Size = 2 + 12 * ifd0 + 4, exifIfd = 8 + ifd0Size, exifSize = 2 + 12 + 4;
+  const gpsIfd = exifIfd + exifSize, gpsSize = gps ? 2 + 12 * 4 + 4 : 0, data = gpsIfd + gpsSize;
+  le16(0x4949); le16(42); le32(8);
+  le16(ifd0);
+  entry(0x8769, 4, 1, exifIfd);
+  if (gps) entry(0x8825, 4, 1, gpsIfd);
+  le32(0);
+  le16(1); entry(0x9003, 2, 20, data); le32(0);
+  if (gps) {
+    le16(4);
+    entry(0x0001, 2, 2, gps.lat < 0 ? 0x53 : 0x4e);
+    entry(0x0002, 5, 3, data + 20);
+    entry(0x0003, 2, 2, gps.lng < 0 ? 0x57 : 0x45);
+    entry(0x0004, 5, 3, data + 44);
+    le32(0);
+  }
+  for (let i = 0; i < 20; i++) tiff.push(i < stamp.length ? stamp.charCodeAt(i) : 0);
+  if (gps) {
+    [[gps.lat, data + 20], [gps.lng, data + 44]].forEach(([value, offset]) => {
+      assert.equal(tiff.length, offset);
+      const abs = Math.abs(value), deg = Math.floor(abs), min = Math.floor((abs - deg) * 60), sec = Math.round(((abs - deg) * 60 - min) * 60 * 10000);
+      for (const [n, d] of [[deg, 1], [min, 1], [sec, 10000]]) { le32(n); le32(d); }
+    });
+  }
+  const length = 2 + 6 + tiff.length;
+  const jpeg = [0xff, 0xd8, 0xff, 0xe1, (length >> 8) & 255, length & 255, 0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff, 0xff, 0xd9];
+  return Uint8Array.from(jpeg);
+};
+function session({ width=390,height=844,top=0,bottom=0,raw,keyboard={},photo,rewardedAdUnitId,now=Date.parse('2026-12-09T10:00Z') }={}) {
   const surface=mockCanvas();let frame,save=raw;
   const roster={image:(animal,id)=>({state:'ready',image:{ animal,id: id||'original',width:330,height:250 }})};
   // 测试固定关闭开发者模式，避免默认开发模拟影响正式数据断言
-  const app=mount({canvas:surface.api,wx:{...keyboard,getStorageSync:()=>raw,setStorageSync:(_,s)=>{save=JSON.parse(JSON.stringify(s));}},width,height,top,bottom,density:1,intro:false,roster,rewardedAdUnitId,devMode:false,raf:fn=>{frame=fn;}});
+  const app=mount({canvas:surface.api,wx:{...keyboard,getStorageSync:()=>raw,setStorageSync:(_,s)=>{save=JSON.parse(JSON.stringify(s));},getFileSystemManager:()=>({readFileSync:()=>photo?photo(now):exifJpeg(now)})},width,height,top,bottom,density:1,intro:false,roster,rewardedAdUnitId,devMode:false,raf:fn=>{frame=fn;}});
   const refresh=()=>{ const real=Date.now;Date.now=()=>now;try{frame();}finally{Date.now=real;} };
   const tap=(x,y)=>{const real=Date.now;Date.now=()=>now;try{app.tap(x,y);}finally{Date.now=real;}refresh();};
   const click=(label,last=false)=>{const {x,y}=surface.label(label,last);tap(x,y);};
@@ -606,20 +687,20 @@ test('开发模拟模式开放运动计划，打卡计入模拟任务且不写�
   let now=Date.parse('2026-12-09T10:00:00Z'),frame,choose;
   const surface=mockCanvas();
   const at=fn=>{const old=Date.now;Date.now=()=>now;try{return fn();}finally{Date.now=old;}};
-  const app=at(()=>mount({canvas:surface.api,wx:{getStorageSync:key=>storage[key],setStorageSync:(key,value)=>{storage[key]=JSON.parse(JSON.stringify(value));},chooseImage:options=>{choose=options;}},width:390,height:844,density:1,intro:false,devMode:false,raf:fn=>{frame=fn;}}));
+  const app=at(()=>mount({canvas:surface.api,wx:{getStorageSync:key=>storage[key],setStorageSync:(key,value)=>{storage[key]=JSON.parse(JSON.stringify(value));},chooseImage:options=>{choose=options;},getFileSystemManager:()=>({readFileSync:()=>exifJpeg(now)})},width:390,height:844,density:1,intro:false,devMode:false,raf:fn=>{frame=fn;}}));
   const refresh=()=>at(()=>frame());
   const click=label=>{const {x,y}=surface.label(label);at(()=>app.tap(x,y));refresh();};
   refresh();click('菜单');click('微信运动设置');click('模拟步数 · 独立任务');click('启用开发模拟模式');
   click('运动定制计划');click('选择运动项目');click('篮球');click('选定');click('锁定计划');
   assert.equal(storage['zodiac-simulation-v1'].profile.real.exercise.plan.sport,'篮球');
-  now+=30*60000;refresh();click('选择照片并打卡');at(()=>choose.success({tempFilePaths:['local']}));refresh();
+  now+=30*60000;refresh();click('选择照片并打卡');click('我承诺真实运动 · 选择照片');at(()=>choose.success({tempFilePaths:['local']}));refresh();
   assert.equal(storage['zodiac-simulation-v1'].profile.real.exercise.days['2026-12-09'],500);
   click('×');
   assert.ok(surface.has('8,100'));assert.ok(surface.has('模拟任务 · 运动补充 500 · 不计入微信运动'));
   assert.equal(storage['zodiac-simulation-v1'].training.points,2);
   assert.equal(JSON.stringify(storage['zodiac-five-days-v1']),initial);
   click('菜单');click('开发模拟设置');click('重新开始赛季');click('确认重开');
-  assert.deepEqual(storage['zodiac-simulation-v1'].profile.real.exercise,{days:{},counts:{},plan:null});
+  assert.deepEqual(storage['zodiac-simulation-v1'].profile.real.exercise,{days:{},counts:{},plan:null,photos:[]});
   assert.equal(storage['zodiac-simulation-v1'].training.points,0);
 });
 test('Snacks feed only from inventory and persist independently for each zodiac', () => {

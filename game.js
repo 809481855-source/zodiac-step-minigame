@@ -1,6 +1,6 @@
 ﻿const { makeRoster } = require('./src/art');
 const { mount, setFontFamily } = require('./src/ui');
-const { stepEndpoint, competitionEndpoint, rewardedAdUnitId } = require('./src/config');
+const { stepEndpoint, competitionEndpoint, photoReviewEndpoint, rewardedAdUnitId } = require('./src/config');
 const { installSportsArt } = require('./src/sports-art');
 // The first Canvas created in the main context is the on-screen Canvas.
 const canvas = wx.createCanvas();
@@ -29,7 +29,7 @@ const roster = makeRoster({
     ? wx.createOffscreenCanvas({type:'2d',width,height}) : wx.createCanvas()
 });
 // 开发者模式：ui.mount 默认开启（DEV_MODE_DEFAULT），上线前删除 ui.js 中标注的开发模式代码
-const app=mount({canvas,wx,roster,...windowMetrics(),raf,stepEndpoint,competitionEndpoint,rewardedAdUnitId});
+const app=mount({canvas,wx,roster,...windowMetrics(),raf,stepEndpoint,competitionEndpoint,photoReviewEndpoint,rewardedAdUnitId});
 if(typeof wx.onWindowResize==='function')wx.onWindowResize(event=>app.resize(windowMetrics(event?.size??event)));
 let tracking = false, finger;
 const touches = event => Array.from(event.changedTouches || []);

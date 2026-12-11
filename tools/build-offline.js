@@ -13,7 +13,7 @@ const pagesOutput = path.join(root, 'index.html');
 const pagesScript = path.join(root, 'web', 'game.js');
 const pagesVersion = path.join(root, 'web', 'version.json');
 const readSource = name => fs.readFileSync(path.join(root, name), 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trimEnd();
-const modules = ['ui', 'ui-kit', 'ui-home', 'ui-onboarding', 'ui-event', 'ui-race', 'ui-overlays', 'ui-skin', 'ui-exercise', 'ui-growth', 'telemetry', 'core', 'core-data', 'core-time', 'core-progress', 'core-race', 'core-state', 'skins', 'simulation', 'race-motion', 'race-camera', 'race-track', 'race-themes', 'race-audio', 'audio', 'audio-tracks', 'audio-sfx', 'race-dialogue', 'week-event', 'week-store', 'week-bots', 'art', 'art-feet', 'coats', 'eyes', 'new-years', 'werun', 'competition', 'sports-art'];
+const modules = ['ui', 'ui-kit', 'ui-home', 'ui-onboarding', 'ui-event', 'ui-race', 'ui-overlays', 'ui-skin', 'ui-exercise', 'ui-growth', 'telemetry', 'core', 'core-data', 'core-time', 'core-progress', 'core-race', 'core-state', 'skins', 'simulation', 'photo-meta', 'photo-review', 'race-motion', 'race-camera', 'race-track', 'race-themes', 'race-audio', 'audio', 'audio-tracks', 'audio-sfx', 'race-dialogue', 'week-event', 'week-store', 'week-bots', 'art', 'art-feet', 'coats', 'eyes', 'new-years', 'werun', 'competition', 'sports-art'];
 const zodiacIds = () => require('../src/art').IDS;
 // 线上资源优先用 WebP（约为 PNG 的 1/5），缺图时回退 PNG。
 const assetUrl = (dir, id) => {

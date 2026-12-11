@@ -16,11 +16,19 @@ const wx = {
     input.type='file';input.accept='image/*';
     input.style.display='none';document.body.appendChild(input);
     let finished=false;
+    // 浏览器里同样要拿到原始字节，才能读 EXIF 拍摄时间；读不到就按失败处理。
     const finish=file=>{
       if(finished)return;
-      finished=true;input.remove();
-      if(file && file.type.startsWith('image/')) options.success({tempFilePaths:['selected']});
-      else options.fail();
+      if(!file || !file.type.startsWith('image/')) {finished=true;input.remove();options.fail();return;}
+      const reader=new FileReader();
+      reader.onload=()=>{
+        if(finished)return;
+        finished=true;input.remove();
+        this.__pickedBytes=reader.result;
+        options.success({tempFilePaths:['selected']});
+      };
+      reader.onerror=()=>{if(finished)return;finished=true;input.remove();options.fail();};
+      reader.readAsArrayBuffer(file);
     };
     input.addEventListener('change',()=>finish(input.files && input.files[0]));
     input.addEventListener('cancel',()=>finish());
@@ -83,7 +91,7 @@ function size() {
   const { width, height } = canvas.getBoundingClientRect();
   return {width,height,density:window.devicePixelRatio};
 }
-const app=mount({canvas,wx,roster,...size(),stepEndpoint:'',
+const app=mount({canvas,wx,roster,...size(),stepEndpoint:'',photoReviewEndpoint:'',
   // 开发者模式：默认开启，正式上线前删除本行 devMode 参数
   devMode:window.__zodiacDevMode!==false,
   createAudioContext:()=>{const AudioContext=window.AudioContext||window.webkitAudioContext;return AudioContext?new AudioContext():null;},

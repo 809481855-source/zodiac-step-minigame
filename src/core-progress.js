@@ -6,7 +6,14 @@ const { DEMO, validDay, seasonDay } = T;
 const AD_LIMIT = 20;
 const AD_STEPS = 500;
 const EXERCISE_LIMIT = 10;
+const PHOTO_LIMIT = 60;
 const SPORTS = ['篮球','羽毛球','足球','乒乓球','游泳','跑步','快走','骑行','跳绳','瑜伽','健身操','力量训练','爬山','网球','排球','舞蹈','滑冰','徒步'];
+// 照片指纹只保留最近 60 条，用来挡住同一张照片反复打卡。
+function cleanPhotos(value) {
+  if(!Array.isArray(value)) return [];
+  const hashes=value.filter(hash=>typeof hash==='string' && /^[a-f0-9]{16}$/.test(hash));
+  return [...new Set(hashes)].slice(-PHOTO_LIMIT);
+}
 function exerciseData(value, season) {
   const v=value && typeof value==='object'?value:{};
   const days=Object.keys(v.days||{}).reduce((out,date)=>{
@@ -24,7 +31,18 @@ function exerciseData(value, season) {
   const plan=p && timed && SPORTS.includes(p.sport) && validDay(seasonDay(p.date,season.start)) && Number.isInteger(p.minutes) && p.minutes>=1 && p.minutes<=1440 ? {sport:p.sport,date:p.date,minutes:p.minutes} : null;
   if(plan && Number.isFinite(p.start)) plan.start=p.start;
   if(plan && Number.isFinite(p.end)) plan.end=p.end;
-  return {days,counts,plan};
+  return {days,counts,plan,photos:cleanPhotos(v.photos)};
+}
+// 结算只依赖手机墙钟：到点就把 end 补成 start+分钟数，因此退出游戏、切后台都不会少算。
+function settleExercise(progress, now) {
+  const plan=progress && progress.exercise && progress.exercise.plan;
+  if(!plan || !Number.isInteger(plan.minutes)) return progress;
+  const time=Number.isFinite(now)?now:Date.now();
+  const start=Number.isFinite(plan.start)?plan.start:time;
+  const due=start+plan.minutes*60000;
+  const end=Number.isFinite(plan.end)?plan.end:time>=due?due:plan.end;
+  if(start===plan.start && end===plan.end) return progress;
+  return {...progress,exercise:{...progress.exercise,plan:{...plan,start,end}}};
 }
 function exerciseSteps(plan) {
   const base=Math.floor(plan.minutes*50/3);
@@ -39,7 +57,7 @@ function exerciseWisdom(plan) {
   if(timed && plan.end-plan.start<plan.minutes*60000) return 0;
   return plan.minutes>=90?8:plan.minutes>=60?6:plan.minutes>=30?4:0;
 }
-function completeExercise(state, mode, date, rand=Math.random) {
+function completeExercise(state, mode, date, rand=Math.random, photoHash) {
   const progress=state[mode], season=mode==='demo'?DEMO:progress, exercise=progress && progress.exercise;
   if(!exercise || !exercise.plan) return state;
   const count=(exercise.counts||{})[date]||0;
@@ -49,7 +67,8 @@ function completeExercise(state, mode, date, rand=Math.random) {
   const days={...exercise.days};
   if(steps>0) days[date]=(days[date]||0)+steps;
   const counts={...exercise.counts,[date]:count+1};
-  const next={...progress,exercise:{days,counts,plan:null}};
+  const photos=cleanPhotos([...(exercise.photos||[]),...(typeof photoHash==='string'?[photoHash]:[])]);
+  const next={...progress,exercise:{days,counts,plan:null,photos}};
   next.training=training(progress.training,rewardDays(rewardDays(progress.days,days),progress.bonus),season);
   const wisdom=exerciseWisdom(exercise.plan);
   if(wisdom) next.training={...next.training,attributes:next.training.attributes.map((value,i)=>i===WISDOM?Math.min(ATTRIBUTE_CAPS[WISDOM],value+wisdom):value)};
@@ -127,5 +146,5 @@ function adReward(state, mode, date, rand=Math.random) {
   return {...result,state:grantSkin(result.state,skin),skin};
 }
 
-module.exports = { SPORTS, AD_LIMIT, AD_STEPS, EXERCISE_LIMIT, exerciseData, exerciseSteps, exerciseWisdom, completeExercise,
+module.exports = { SPORTS, AD_LIMIT, AD_STEPS, EXERCISE_LIMIT, exerciseData, exerciseSteps, exerciseWisdom, settleExercise, completeExercise,
   qualityProbabilities, grantPool, adReward, rewardDays, cleanBonus, cleanAdCounts, dailyGoal, training, allocate };

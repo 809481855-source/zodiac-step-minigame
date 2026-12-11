@@ -8,6 +8,8 @@ const { createRaceAudio } = require('./race-audio');
 const { createAudioEngine } = require('./audio');
 const S = require('./simulation');
 const { createTelemetry } = require('./telemetry');
+const P = require('./photo-meta');
+const { reviewPhoto } = require('./photo-review');
 const { sprite, ellipse, diamond, polygon } = require('./art');
 const { W, KEY, NAV, B, R, FS, BTN, num, trackPreview } = require('./ui-kit');
 const home = require('./ui-home');
@@ -25,7 +27,7 @@ const overlays = require('./ui-overlays');
    全部标记均以“开发者模式”注释开头，可直接搜索定位。 */
 const DEV_MODE_DEFAULT = true;
 const clamp = (n,a=0,b=1) => Math.max(a,Math.min(b,n));
-function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, stepEndpoint, competitionEndpoint, rewardedAdUnitId, roster, intro, devMode = DEV_MODE_DEFAULT, storageNotice = () => '', onFrame, createAudioContext }) {
+function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, stepEndpoint, competitionEndpoint, photoReviewEndpoint, rewardedAdUnitId, roster, intro, devMode = DEV_MODE_DEFAULT, storageNotice = () => '', onFrame, createAudioContext }) {
   // 错误上报只写本地日志：崩溃排查靠用户手动复制，不上传任何数据。
   const telemetry=createTelemetry(wx);
   try { telemetry.install(typeof globalThis==='object'?globalThis:null); } catch (_) {}
@@ -67,13 +69,13 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   let simulationStatus='';
   const simulationProfile=simulationRaw && simulationRaw.profile || {};
   let formalState=state, simulationState=C.normalizeState({...simulationProfile,real:{...simulationProfile.real,id:'simulation',start:simulation.start,account:'',days:simulation.days,training:simulation.training}});
-  simulationState.real=simulationState.real||{id:'',start:'',account:'',days:{},bonus:{},adCounts:{},exercise:{days:{},counts:{},plan:null},training:simulation.training};
+  simulationState.real=simulationState.real||{id:'',start:'',account:'',days:{},bonus:{},adCounts:{},exercise:{days:{},counts:{},plan:null,photos:[]},training:simulation.training};
   simulationState.mode='real';
   const saveSimulation=()=>{try {wx.setStorageSync('zodiac-simulation-v1',{start:simulation.start,days:simulation.days,training:simulation.training,profile:simulationState});simulationStatus='';} catch (_) {simulationStatus='模拟存档不可用，进度只保留在本次会话。';}};
   const updateSimulationTraining=()=>{simulation.training=C.training(simulation.training,C.rewardDays(C.rewardDays(simulation.days,simulationState.real.exercise.days),simulationState.real.bonus),{start:simulation.start});};
   const pauseSimulation=()=>{if(simulation.start) {S.setRunning(simulation,false,Date.now());updateSimulationTraining();saveSimulation();}};
   if(typeof wx.onHide==='function') wx.onHide(()=>{pauseSimulation();ad=null;audio.stop();sound.pause();});
-  if(!state.real) state.real={id:'',start:'',account:'',days:{},bonus:{},adCounts:{},exercise:{days:{},counts:{},plan:null},training:{points:0,attributes:[0,0,0,0,0],claimed:[]}};
+  if(!state.real) state.real={id:'',start:'',account:'',days:{},bonus:{},adCounts:{},exercise:{days:{},counts:{},plan:null,photos:[]},training:{points:0,attributes:[0,0,0,0,0],claimed:[]}};
   state.mode='real';
   // 开发者模式：默认进入开发模拟数据，上线前删除本段
   if(devMode) {
@@ -138,35 +140,60 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     const y=244-modalScroll;
     wx.showKeyboard({defaultValue:exerciseMinutes,maxLength:4,multiple:false,confirmType:'done',inputRect:{x:dx+36*scale,y:dy+y*scale,width:(LW-72)*scale,height:44*scale},fail:()=>{done();exerciseMessage='无法打开输入。';}});
   }
+  // 优先用浏览器入口读好的字节；微信真机从临时文件同步读取原始 JPEG，才能拿到 EXIF。
+  function photoBytes(path) {
+    try { if(wx.__pickedBytes) {const bytes=wx.__pickedBytes;wx.__pickedBytes=null;return bytes;} } catch (_) {}
+    try { if(typeof wx.getFileSystemManager==='function') return wx.getFileSystemManager().readFileSync(path); } catch (_) {}
+    return null;
+  }
   function photoExercise() {
-    if(choosingPhoto || typeof wx.chooseImage!=='function') { exerciseMessage='当前环境无法选择照片。';return; }
+    if(choosingPhoto) return;
+    if(typeof wx.chooseImage!=='function') { exerciseMessage='当前环境无法选择照片。';return; }
     const mode=state.mode, wasSimulation=simulationHome, current=active(), currentSeason=current.season, date=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
     if(!date || ((state[mode].exercise.counts||{})[date]||0)>=C.EXERCISE_LIMIT) { exerciseMessage='今日打卡次数已用完或不在赛季内。';return; }
+    finishExercise(Date.now());
     choosingPhoto=true;
-    wx.chooseImage({count:1,sourceType:['album','camera'],success:res=>{
-      choosingPhoto=false;
-      const current=active(), now=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
-      if(!res || !Array.isArray(res.tempFilePaths) || !res.tempFilePaths[0]) {exerciseMessage='未选择照片，打卡未完成。';return;}
-      if(simulationHome!==wasSimulation || state.mode!==mode || now!==date || current.season.id!==currentSeason.id || current.season.start!==currentSeason.start || current.season.account!==currentSeason.account) {exerciseMessage='日期、模式或账户已变化，请重新打卡。';return;}
-      if(simulationHome) state.real={...state.real,id:'simulation',start:simulation.start,days:simulation.days,training:simulation.training};
-      const next=C.completeExercise(state,mode,date);
-      if(next===state) {exerciseMessage='打卡未完成，请重试。';return;}
-      const added=(next[mode].exercise.days[date]||0)-((state[mode].exercise.days||{})[date]||0);
-      const wisdom=(next[mode].training.attributes[C.WISDOM]||0)-((state[mode].training.attributes||[])[C.WISDOM]||0);
-      const snack=C.SNACKS.find(name=>next.snacks[name]>state.snacks[name]);
-      const learned=next.skills.length>state.skills.length?next.skills[next.skills.length-1]:null;
-      const upgraded=C.ZODIAC.find(animal=>next.qualities[animal]!==state.qualities[animal]);
-      state=next;if(simulationHome) simulation.training=state.real.training;persist();exerciseMessage=`打卡完成，补充步数 +${num(added)} 已计入${wisdom>0?'，智慧 +'+wisdom:''}${snack?'；获得'+snack+' ×1':''}${learned?'，习得'+learned:''}${upgraded?'，'+upgraded+'提升至'+state.qualities[upgraded]:''}。`;
-    },fail:()=>{choosingPhoto=false;exerciseMessage='照片选择取消或失败，打卡未完成。';}});
+    wx.chooseImage({count:1,sizeType:['original'],sourceType:['album','camera'],success:res=>{
+      const path=res && Array.isArray(res.tempFilePaths) && res.tempFilePaths[0];
+      if(!path) {choosingPhoto=false;show('exercise');exerciseMessage='未选择照片，打卡未完成。';return;}
+      const picked=active(), pickedDay=C.validDay(picked.today)?C.dayPlus(picked.season.start,picked.today):null;
+      if(simulationHome!==wasSimulation || state.mode!==mode || pickedDay!==date || picked.season.id!==currentSeason.id || picked.season.start!==currentSeason.start || picked.season.account!==currentSeason.account) {choosingPhoto=false;show('exercise');exerciseMessage='日期、模式或账户已变化，请重新打卡。';return;}
+      const plan=state[mode].exercise.plan;
+      const bytes=photoBytes(path);
+      if(!bytes) {choosingPhoto=false;show('exercise');exerciseMessage='无法读取照片文件，请选择手机相册里的原图重试。';return;}
+      const hash=P.hashBytes(bytes), meta=P.parseExif(bytes);
+      const check=P.checkPhoto(plan,meta,state[mode].exercise.photos,hash);
+      if(!hash || !check.ok) {choosingPhoto=false;show('exercise');exerciseMessage=check.ok?'无法识别照片，请重新拍摄。':check.message;return;}
+      const complete=review=>{
+        const now=active(), nowDay=C.validDay(now.today)?C.dayPlus(now.season.start,now.today):null;
+        if(simulationHome!==wasSimulation || state.mode!==mode || nowDay!==date || now.season.id!==currentSeason.id || now.season.start!==currentSeason.start || now.season.account!==currentSeason.account) {choosingPhoto=false;show('exercise');exerciseMessage='日期、模式或账户已变化，请重新打卡。';return;}
+        if(simulationHome) state.real={...state.real,id:'simulation',start:simulation.start,days:simulation.days,training:simulation.training};
+        const next=C.completeExercise(state,mode,date,Math.random,hash);
+        choosingPhoto=false;show('exercise');
+        if(next===state) {exerciseMessage='打卡未完成，请重试。';return;}
+        const added=(next[mode].exercise.days[date]||0)-((state[mode].exercise.days||{})[date]||0);
+        const wisdom=(next[mode].training.attributes[C.WISDOM]||0)-((state[mode].training.attributes||[])[C.WISDOM]||0);
+        const snack=C.SNACKS.find(name=>next.snacks[name]>state.snacks[name]);
+        const learned=next.skills.length>state.skills.length?next.skills[next.skills.length-1]:null;
+        const upgraded=C.ZODIAC.find(animal=>next.qualities[animal]!==state.qualities[animal]);
+        state=next;if(simulationHome) simulation.training=state.real.training;persist();
+        exerciseMessage=`打卡完成（${check.stamp}），补充步数 +${num(added)} 已计入${wisdom>0?'，智慧 +'+wisdom:''}${snack?'；获得'+snack+' ×1':''}${learned?'，习得'+learned:''}${upgraded?'，'+upgraded+'提升至'+state.qualities[upgraded]:''}；${review}。${check.note}`;
+      };
+      if(photoReviewEndpoint) reviewPhoto(wx,photoReviewEndpoint,path,{sport:plan.sport,minutes:String(plan.minutes),date,hash},res=>{
+        choosingPhoto=false;
+        if(!res.ok) {show('exercise');exerciseMessage=`照片未通过审核：${res.message}`;return;}
+        complete('AI 审核通过');
+      });
+      else complete('未配置 AI 审核服务，本次仅做本地校验');
+    },fail:()=>{choosingPhoto=false;show('exercise');exerciseMessage='照片选择取消或失败，打卡未完成。';}});
   }
   const go = (p) => { if(p!==page) { if(page==='race') {started=0;awardsAt=0;audio.stop();} if(p==='race') result=null; page=p; scroll=0; if(p!=='race') sound.music('menu'); } };
   const finishExercise = (now) => {
-    const plan=state[state.mode].exercise.plan;
-    if(!plan) return;
-    let changed=false;
-    if(!Number.isFinite(plan.start)) {plan.start=now;changed=true;}
-    if(!Number.isFinite(plan.end) && now>=plan.start+plan.minutes*60000) {plan.end=plan.start+plan.minutes*60000;changed=true;}
-    if(changed) persist();
+    // 计划时间只认手机墙钟：即使中途退出游戏，重新进入时也会立刻按到期时间补齐。
+    const next=C.settleExercise(state[state.mode],now);
+    if(next===state[state.mode]) return;
+    state={...state,[state.mode]:next};
+    persist();
   };
   const show = (m) => { modal=m;modalScroll=0; };
   function editName() {
@@ -424,7 +451,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     finally {doing=false;}
   }
   const fullPage = () => page==='loading'||page==='login'||page==='welcome'||page==='preview'||(page==='race'&&!!(started||awardsAt));
-  const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:496,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
+  const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:496,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,photoRules:570,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
   function contentHeight() {
     if(page==='welcome') return Math.max(40,Math.min(102,H*.12))+630;
     if(page==='preview') return Math.max(15,Math.min(65,H*.077))+679;
@@ -522,7 +549,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   }
   // 页面模块通过 ctx 读写编排器状态，避免把全部页面塞进同一个函数。
   const ctx = {
-    wx, g, sound, audio, competition, simulation, introAnimals, rewardedAdUnitId, storageNotice, stepEndpoint, kinds, telemetry,
+    wx, g, sound, audio, competition, simulation, introAnimals, rewardedAdUnitId, storageNotice, stepEndpoint, photoReviewEndpoint, kinds, telemetry,
     rect, card, text, rule, hit, button, closeButton, slider, adButton, linesOf, wrap, clip, pill, icon, nav, header, cardHead, heart, bar, animalTiles, draw, choose,
     show, go, persist, active, currentTraining, currentAttributes, skinText, startDraft, preview, cancelPreview, adopt, clearBirth,
     startRace, finishRace, practiceSnapshot, sync, editMinutes, photoExercise, editName, modalHeight, saveAudio, saveSimulation, pauseSimulation,

@@ -26,6 +26,7 @@ function overlay(ctx) {
   if(modal!=='confirm' && modal!=='snacks' && modal!=='snackHelp' && modal!=='checkin') closeButton(LW-84,y+8,48,48,closeModal);
   if(modal==='exercise') exercise.exercise(ctx,y,h);
   else if(modal==='exerciseStop') exercise.exerciseStop(ctx,y);
+  else if(modal==='photoRules') exercise.photoRules(ctx,y);
   else if(modal==='adResult') growth.adResultPage(ctx,y);
   else if(modal==='snacks') growth.snacks(ctx,y);
   else if(modal==='snackHelp') growth.snackHelp(ctx,y);
@@ -98,7 +99,7 @@ function overlay(ctx) {
     const { simulation } = ctx;
     text('确认重新开始模拟赛季？',LW/2,y+47,FS.sheet,B.light,true,'center');
     wrap('当前模拟赛季的步数和训练点将被覆盖，真实微信赛季不受影响。',36,y+85,LW-72,20,B.dim,FS.body);
-    button('确认重开',36,y+158,LW-72,BTN.md,()=>{S.startSeason(simulation,Date.now());ctx.simulationState.real.bonus={};ctx.simulationState.real.adCounts={};ctx.simulationState.real.exercise={days:{},counts:{},plan:null};ctx.saveSimulation();show('simulation');},'primary');
+    button('确认重开',36,y+158,LW-72,BTN.md,()=>{S.startSeason(simulation,Date.now());ctx.simulationState.real.bonus={};ctx.simulationState.real.adCounts={};ctx.simulationState.real.exercise={days:{},counts:{},plan:null,photos:[]};ctx.saveSimulation();show('simulation');},'primary');
     button('取消',36,y+216,LW-72,BTN.md,()=>show('simulation'));
   } else if(modal==='rename') {
     const { editName } = ctx;

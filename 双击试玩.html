@@ -43,6 +43,8 @@ const { createRaceAudio } = require('./race-audio');
 const { createAudioEngine } = require('./audio');
 const S = require('./simulation');
 const { createTelemetry } = require('./telemetry');
+const P = require('./photo-meta');
+const { reviewPhoto } = require('./photo-review');
 const { sprite, ellipse, diamond, polygon } = require('./art');
 const { W, KEY, NAV, B, R, FS, BTN, num, trackPreview } = require('./ui-kit');
 const home = require('./ui-home');
@@ -60,7 +62,7 @@ const overlays = require('./ui-overlays');
 全部标记均以“开发者模式”注释开头，可直接搜索定位。 */
 const DEV_MODE_DEFAULT = true;
 const clamp = (n,a=0,b=1) => Math.max(a,Math.min(b,n));
-function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, stepEndpoint, competitionEndpoint, rewardedAdUnitId, roster, intro, devMode = DEV_MODE_DEFAULT, storageNotice = () => '', onFrame, createAudioContext }) {
+function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, stepEndpoint, competitionEndpoint, photoReviewEndpoint, rewardedAdUnitId, roster, intro, devMode = DEV_MODE_DEFAULT, storageNotice = () => '', onFrame, createAudioContext }) {
 const telemetry=createTelemetry(wx);
 try { telemetry.install(typeof globalThis==='object'?globalThis:null); } catch (_) {}
 try { if(typeof wx.onError==='function') wx.onError(res=>telemetry.report('error',res)); } catch (_) {}
@@ -99,13 +101,13 @@ let simulationHome=false;
 let simulationStatus='';
 const simulationProfile=simulationRaw && simulationRaw.profile || {};
 let formalState=state, simulationState=C.normalizeState({...simulationProfile,real:{...simulationProfile.real,id:'simulation',start:simulation.start,account:'',days:simulation.days,training:simulation.training}});
-simulationState.real=simulationState.real||{id:'',start:'',account:'',days:{},bonus:{},adCounts:{},exercise:{days:{},counts:{},plan:null},training:simulation.training};
+simulationState.real=simulationState.real||{id:'',start:'',account:'',days:{},bonus:{},adCounts:{},exercise:{days:{},counts:{},plan:null,photos:[]},training:simulation.training};
 simulationState.mode='real';
 const saveSimulation=()=>{try {wx.setStorageSync('zodiac-simulation-v1',{start:simulation.start,days:simulation.days,training:simulation.training,profile:simulationState});simulationStatus='';} catch (_) {simulationStatus='模拟存档不可用，进度只保留在本次会话。';}};
 const updateSimulationTraining=()=>{simulation.training=C.training(simulation.training,C.rewardDays(C.rewardDays(simulation.days,simulationState.real.exercise.days),simulationState.real.bonus),{start:simulation.start});};
 const pauseSimulation=()=>{if(simulation.start) {S.setRunning(simulation,false,Date.now());updateSimulationTraining();saveSimulation();}};
 if(typeof wx.onHide==='function') wx.onHide(()=>{pauseSimulation();ad=null;audio.stop();sound.pause();});
-if(!state.real) state.real={id:'',start:'',account:'',days:{},bonus:{},adCounts:{},exercise:{days:{},counts:{},plan:null},training:{points:0,attributes:[0,0,0,0,0],claimed:[]}};
+if(!state.real) state.real={id:'',start:'',account:'',days:{},bonus:{},adCounts:{},exercise:{days:{},counts:{},plan:null,photos:[]},training:{points:0,attributes:[0,0,0,0,0],claimed:[]}};
 state.mode='real';
 if(devMode) {
 formalState=state;
@@ -168,35 +170,58 @@ wx.onKeyboardInput?.(input);wx.onKeyboardConfirm?.(done);wx.onKeyboardComplete?.
 const y=244-modalScroll;
 wx.showKeyboard({defaultValue:exerciseMinutes,maxLength:4,multiple:false,confirmType:'done',inputRect:{x:dx+36*scale,y:dy+y*scale,width:(LW-72)*scale,height:44*scale},fail:()=>{done();exerciseMessage='无法打开输入。';}});
 }
+function photoBytes(path) {
+try { if(wx.__pickedBytes) {const bytes=wx.__pickedBytes;wx.__pickedBytes=null;return bytes;} } catch (_) {}
+try { if(typeof wx.getFileSystemManager==='function') return wx.getFileSystemManager().readFileSync(path); } catch (_) {}
+return null;
+}
 function photoExercise() {
-if(choosingPhoto || typeof wx.chooseImage!=='function') { exerciseMessage='当前环境无法选择照片。';return; }
+if(choosingPhoto) return;
+if(typeof wx.chooseImage!=='function') { exerciseMessage='当前环境无法选择照片。';return; }
 const mode=state.mode, wasSimulation=simulationHome, current=active(), currentSeason=current.season, date=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
 if(!date || ((state[mode].exercise.counts||{})[date]||0)>=C.EXERCISE_LIMIT) { exerciseMessage='今日打卡次数已用完或不在赛季内。';return; }
+finishExercise(Date.now());
 choosingPhoto=true;
-wx.chooseImage({count:1,sourceType:['album','camera'],success:res=>{
-choosingPhoto=false;
-const current=active(), now=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
-if(!res || !Array.isArray(res.tempFilePaths) || !res.tempFilePaths[0]) {exerciseMessage='未选择照片，打卡未完成。';return;}
-if(simulationHome!==wasSimulation || state.mode!==mode || now!==date || current.season.id!==currentSeason.id || current.season.start!==currentSeason.start || current.season.account!==currentSeason.account) {exerciseMessage='日期、模式或账户已变化，请重新打卡。';return;}
+wx.chooseImage({count:1,sizeType:['original'],sourceType:['album','camera'],success:res=>{
+const path=res && Array.isArray(res.tempFilePaths) && res.tempFilePaths[0];
+if(!path) {choosingPhoto=false;show('exercise');exerciseMessage='未选择照片，打卡未完成。';return;}
+const picked=active(), pickedDay=C.validDay(picked.today)?C.dayPlus(picked.season.start,picked.today):null;
+if(simulationHome!==wasSimulation || state.mode!==mode || pickedDay!==date || picked.season.id!==currentSeason.id || picked.season.start!==currentSeason.start || picked.season.account!==currentSeason.account) {choosingPhoto=false;show('exercise');exerciseMessage='日期、模式或账户已变化，请重新打卡。';return;}
+const plan=state[mode].exercise.plan;
+const bytes=photoBytes(path);
+if(!bytes) {choosingPhoto=false;show('exercise');exerciseMessage='无法读取照片文件，请选择手机相册里的原图重试。';return;}
+const hash=P.hashBytes(bytes), meta=P.parseExif(bytes);
+const check=P.checkPhoto(plan,meta,state[mode].exercise.photos,hash);
+if(!hash || !check.ok) {choosingPhoto=false;show('exercise');exerciseMessage=check.ok?'无法识别照片，请重新拍摄。':check.message;return;}
+const complete=review=>{
+const now=active(), nowDay=C.validDay(now.today)?C.dayPlus(now.season.start,now.today):null;
+if(simulationHome!==wasSimulation || state.mode!==mode || nowDay!==date || now.season.id!==currentSeason.id || now.season.start!==currentSeason.start || now.season.account!==currentSeason.account) {choosingPhoto=false;show('exercise');exerciseMessage='日期、模式或账户已变化，请重新打卡。';return;}
 if(simulationHome) state.real={...state.real,id:'simulation',start:simulation.start,days:simulation.days,training:simulation.training};
-const next=C.completeExercise(state,mode,date);
+const next=C.completeExercise(state,mode,date,Math.random,hash);
+choosingPhoto=false;show('exercise');
 if(next===state) {exerciseMessage='打卡未完成，请重试。';return;}
 const added=(next[mode].exercise.days[date]||0)-((state[mode].exercise.days||{})[date]||0);
 const wisdom=(next[mode].training.attributes[C.WISDOM]||0)-((state[mode].training.attributes||[])[C.WISDOM]||0);
 const snack=C.SNACKS.find(name=>next.snacks[name]>state.snacks[name]);
 const learned=next.skills.length>state.skills.length?next.skills[next.skills.length-1]:null;
 const upgraded=C.ZODIAC.find(animal=>next.qualities[animal]!==state.qualities[animal]);
-state=next;if(simulationHome) simulation.training=state.real.training;persist();exerciseMessage=`打卡完成，补充步数 +${num(added)} 已计入${wisdom>0?'，智慧 +'+wisdom:''}${snack?'；获得'+snack+' ×1':''}${learned?'，习得'+learned:''}${upgraded?'，'+upgraded+'提升至'+state.qualities[upgraded]:''}。`;
-},fail:()=>{choosingPhoto=false;exerciseMessage='照片选择取消或失败，打卡未完成。';}});
+state=next;if(simulationHome) simulation.training=state.real.training;persist();
+exerciseMessage=`打卡完成（${check.stamp}），补充步数 +${num(added)} 已计入${wisdom>0?'，智慧 +'+wisdom:''}${snack?'；获得'+snack+' ×1':''}${learned?'，习得'+learned:''}${upgraded?'，'+upgraded+'提升至'+state.qualities[upgraded]:''}；${review}。${check.note}`;
+};
+if(photoReviewEndpoint) reviewPhoto(wx,photoReviewEndpoint,path,{sport:plan.sport,minutes:String(plan.minutes),date,hash},res=>{
+choosingPhoto=false;
+if(!res.ok) {show('exercise');exerciseMessage=`照片未通过审核：${res.message}`;return;}
+complete('AI 审核通过');
+});
+else complete('未配置 AI 审核服务，本次仅做本地校验');
+},fail:()=>{choosingPhoto=false;show('exercise');exerciseMessage='照片选择取消或失败，打卡未完成。';}});
 }
 const go = (p) => { if(p!==page) { if(page==='race') {started=0;awardsAt=0;audio.stop();} if(p==='race') result=null; page=p; scroll=0; if(p!=='race') sound.music('menu'); } };
 const finishExercise = (now) => {
-const plan=state[state.mode].exercise.plan;
-if(!plan) return;
-let changed=false;
-if(!Number.isFinite(plan.start)) {plan.start=now;changed=true;}
-if(!Number.isFinite(plan.end) && now>=plan.start+plan.minutes*60000) {plan.end=plan.start+plan.minutes*60000;changed=true;}
-if(changed) persist();
+const next=C.settleExercise(state[state.mode],now);
+if(next===state[state.mode]) return;
+state={...state,[state.mode]:next};
+persist();
 };
 const show = (m) => { modal=m;modalScroll=0; };
 function editName() {
@@ -448,7 +473,7 @@ state=next; modal=''; status=`${payload.date} 已记入 ${next.real.days[payload
 finally {doing=false;}
 }
 const fullPage = () => page==='loading'||page==='login'||page==='welcome'||page==='preview'||(page==='race'&&!!(started||awardsAt));
-const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:496,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
+const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:496,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,photoRules:570,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
 function contentHeight() {
 if(page==='welcome') return Math.max(40,Math.min(102,H*.12))+630;
 if(page==='preview') return Math.max(15,Math.min(65,H*.077))+679;
@@ -545,7 +570,7 @@ const target=hits.slice().reverse().find(h=>vx>=h.x&&vx<=h.x+h.w&&vy>=h.y&&vy<=h
 if(target) { hits=[];sound.play('click');target.click(); }
 }
 const ctx = {
-wx, g, sound, audio, competition, simulation, introAnimals, rewardedAdUnitId, storageNotice, stepEndpoint, kinds, telemetry,
+wx, g, sound, audio, competition, simulation, introAnimals, rewardedAdUnitId, storageNotice, stepEndpoint, photoReviewEndpoint, kinds, telemetry,
 rect, card, text, rule, hit, button, closeButton, slider, adButton, linesOf, wrap, clip, pill, icon, nav, header, cardHead, heart, bar, animalTiles, draw, choose,
 show, go, persist, active, currentTraining, currentAttributes, skinText, startDraft, preview, cancelPreview, adopt, clearBirth,
 startRace, finishRace, practiceSnapshot, sync, editMinutes, photoExercise, editName, modalHeight, saveAudio, saveSimulation, pauseSimulation,
@@ -1546,6 +1571,7 @@ const closeModal=()=>{if(!ctx.doing){ctx.ad=null;if(ctx.keyboardOpen && typeof c
 if(modal!=='confirm' && modal!=='snacks' && modal!=='snackHelp' && modal!=='checkin') closeButton(LW-84,y+8,48,48,closeModal);
 if(modal==='exercise') exercise.exercise(ctx,y,h);
 else if(modal==='exerciseStop') exercise.exerciseStop(ctx,y);
+else if(modal==='photoRules') exercise.photoRules(ctx,y);
 else if(modal==='adResult') growth.adResultPage(ctx,y);
 else if(modal==='snacks') growth.snacks(ctx,y);
 else if(modal==='snackHelp') growth.snackHelp(ctx,y);
@@ -1617,7 +1643,7 @@ text(simulationStatus||'模拟模式完全独立；运动计划打卡也计入�
 const { simulation } = ctx;
 text('确认重新开始模拟赛季？',LW/2,y+47,FS.sheet,B.light,true,'center');
 wrap('当前模拟赛季的步数和训练点将被覆盖，真实微信赛季不受影响。',36,y+85,LW-72,20,B.dim,FS.body);
-button('确认重开',36,y+158,LW-72,BTN.md,()=>{S.startSeason(simulation,Date.now());ctx.simulationState.real.bonus={};ctx.simulationState.real.adCounts={};ctx.simulationState.real.exercise={days:{},counts:{},plan:null};ctx.saveSimulation();show('simulation');},'primary');
+button('确认重开',36,y+158,LW-72,BTN.md,()=>{S.startSeason(simulation,Date.now());ctx.simulationState.real.bonus={};ctx.simulationState.real.adCounts={};ctx.simulationState.real.exercise={days:{},counts:{},plan:null,photos:[]};ctx.saveSimulation();show('simulation');},'primary');
 button('取消',36,y+216,LW-72,BTN.md,()=>show('simulation'));
 } else if(modal==='rename') {
 const { editName } = ctx;
@@ -1764,6 +1790,7 @@ module.exports = { skins, skinDetail, checkin };
 },
 './ui-exercise': (module, require) => {
 const C = require('./core');
+const P = require('./photo-meta');
 const { W, B, R, FS, BTN, fmtClock, num } = require('./ui-kit');
 const { ellipse } = require('./art');
 const { drawSportIcon } = require('./sports-art');
@@ -1796,12 +1823,12 @@ rect(0,end,LW,H-end,0,B.bg);
 button('选定',24,end+14,LW-48,BTN.lg,exerciseDraft?()=>{ctx.exerciseSport=exerciseDraft;ctx.exerciseMessage='';show('exercise');}:null,exerciseDraft?'primary':'disabled');
 }
 function exercise(ctx, y, h) {
-const { state, simulationHome, active, g, text, wrap, button, rect, hit, show, persist, exerciseSport, exerciseMinutes, exerciseMessage, choosingPhoto, editMinutes, photoExercise, wisdomFrom, LW } = ctx;
+const { state, simulationHome, active, g, text, wrap, button, rect, hit, show, persist, exerciseSport, exerciseMinutes, exerciseMessage, choosingPhoto, editMinutes, wisdomFrom, LW } = ctx;
 const progress=state[state.mode], exercise=progress.exercise, plan=exercise.plan;
 const current=active(), day=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
 const done=day?(exercise.counts||{})[day]||0:0, left=Math.max(0,C.EXERCISE_LIMIT-done);
 text('运动定制计划',36,y+32,FS.sheet,B.light,true);
-wrap(simulationHome?'开发模拟：照片仅用于本次打卡，不上传、不保存。':'自报运动未核验；照片仅用于本次打卡，不上传、不保存。补充步数不写入微信运动。',36,y+68,LW-72,19,B.dim,FS.sub);
+wrap(simulationHome?'开发模拟：照片只做本地校验（拍摄时间+去重），不上传、不保存。':ctx.photoReviewEndpoint?'照片要同时出现本人与运动元素，AI 审核通过才发奖；照片仅用于本次审核，不保存。':'照片要同时出现本人与运动元素；未配置审核服务时只校验拍摄时间并防止重复用图，照片不保存。',36,y+68,LW-72,19,B.dim,FS.sub);
 text(plan?`已锁定：${plan.sport} · ${plan.minutes} 分钟`:'运动项目',36,y+132,FS.body,B.light,true);
 text(`今日 ${done}/${C.EXERCISE_LIMIT} 次`,LW-36,y+132,FS.sub,left>0?B.pink:B.dim,true,'right');
 button(plan?plan.sport:exerciseSport||'选择运动项目',36,y+152,LW-72,BTN.md,!plan?()=>{ctx.exerciseDraft=exerciseSport;show('sports');}:null,plan?'disabled':'outline');
@@ -1826,13 +1853,14 @@ const ready=!!plan&&!running;
 if(plan&&Number.isFinite(plan.start)) {
 const remain=Math.max(0,plan.start+plan.minutes*60000-Date.now());
 const end=plan.end;
-text(end?`已结束 · 00:00:00`:fmtClock(remain),LW/2,h-232,40,'#d63b3b',true,'center');
+text(end?`已结束 · 00:00:00`:fmtClock(remain),LW/2,h-234,40,'#d63b3b',true,'center');
+text(running?'计时按手机时间计算，退出游戏也会继续计时':end&&end-plan.start<plan.minutes*60000?'已提前结束，按实际运动时长折算':'倒计时已完成，可以打卡',LW/2,h-204,FS.cap,B.dim,false,'center');
 } else {
 const summaryY=(392+(h-126))/2;
 rect(36,summaryY-22,LW-72,44,R.md,'#f7f1e5');
 text(`今日已打卡 ${done} / ${C.EXERCISE_LIMIT} 次 · 计划未锁定`,LW/2,summaryY,FS.sub,B.dim,false,'center');
 }
-button(choosingPhoto?'正在选择照片…':left===0?'今日打卡次数已用完':running?'倒计时中…':'选择照片并打卡',36,h-126,LW-72,BTN.md,ready&&!choosingPhoto&&day&&left>0?photoExercise:null,ready&&left>0?'subtle':'disabled');
+button(choosingPhoto?'正在选择照片…':left===0?'今日打卡次数已用完':running?'倒计时中…':'选择照片并打卡',36,h-126,LW-72,BTN.md,ready&&!choosingPhoto&&day&&left>0?()=>show('photoRules'):null,ready&&left>0?'subtle':'disabled');
 if(running) button('提前结束运动',36,h-180,LW-72,BTN.md,()=>show('exerciseStop'),'outline');
 wrap(exerciseMessage||(simulationHome?(day?(left>0?`模拟打卡每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；补充步数计入模拟任务。`:'今日模拟打卡次数已用完。'):'模拟赛季未开始或不在赛季内，请先在开发模拟设置中开始模拟赛季。'):!current.season.id?'赛季未配置，请先配置并同步微信运动后再打卡。':!day?'当前不在赛季内，无法打卡。':left>0?`每日最多 ${C.EXERCISE_LIMIT} 次，可重复选择同一项目；未结束的计时跨日仍保持锁定。`:'今日打卡次数已用完。'),36,h-62,LW-72,18,B.pink,FS.sub);
 }
@@ -1849,7 +1877,33 @@ if(plan && Number.isFinite(plan.start)) plan.end=Date.now();
 persist();ctx.exerciseMessage='已提前结束运动，点击打卡完成结算。';show('exercise');
 },p?'primary':'disabled');
 }
-module.exports = { sports, exercise, exerciseStop };
+function photoRules(ctx, y) {
+const { state, text, wrap, button, rect, show, LW, photoReviewEndpoint } = ctx;
+const plan=state[state.mode].exercise.plan;
+const start=plan&&Number.isFinite(plan.start)?plan.start:null;
+const end=plan&&Number.isFinite(plan.end)?plan.end:start&&plan?start+plan.minutes*60000:null;
+text('打卡照片要求',36,y+34,FS.sheet,B.light,true);
+wrap('打卡奖励只发给真实运动。提交前请确认以下四条：',36,y+70,LW-72,20,B.dim,FS.body);
+const rules=[
+['本人 + 运动元素','照片里要能看到你本人，并同时出现球场、跑道、器械、瑜伽垫、运动装备等运动场景。'],
+['现场拍摄原图','用手机相机直接拍摄并保留原始信息；截图、翻拍、网图、修图都会被判为不合格。'],
+['拍摄时间要对','照片必须带拍摄时间，且落在本次运动时段内；地点信息缺失只提示，不阻断打卡。'],
+['一张只能一次','同一张照片不能重复打卡；照片只用于本次审核，不公开、不长期保存。']
+];
+let ry=y+100;
+rules.forEach(([title,tip],i)=>{
+rect(36,ry-16,LW-72,62,R.md,'#f7f1e5');
+text(`${i+1}. ${title}`,52,ry+2,FS.body,B.light,true);
+wrap(tip,52,ry+26,LW-128,17,B.dim,FS.cap);
+ry+=70;
+});
+text(plan?`本次计划：${plan.sport} · ${plan.minutes} 分钟`:'本次计划：未锁定',36,y+398,FS.cap,B.light,true);
+text(start&&end?`拍摄时间需在 ${P.formatStamp(start)} – ${P.formatStamp(end)} 前后 10 分钟内`:'锁定计划后才知道有效拍摄时间',36,y+418,FS.cap,B.dim);
+text(photoReviewEndpoint?'提交后会由 AI 审核照片内容，通过才发奖。':'当前未配置 AI 审核服务，本次只做本地校验。',36,y+438,FS.cap,photoReviewEndpoint?B.dim:B.pink);
+button('我承诺真实运动 · 选择照片',36,y+456,LW-72,BTN.lg,()=>ctx.photoExercise(),'primary');
+button('返回',36,y+516,LW-72,BTN.md,()=>show('exercise'));
+}
+module.exports = { sports, exercise, exerciseStop, photoRules };
 },
 './ui-growth': (module, require) => {
 const C = require('./core');
@@ -1998,7 +2052,7 @@ firstYear: time.firstYear, lastYear: time.lastYear, DAY: time.DAY, BEIJING: time
 dateMs: time.dateMs, bjDay: time.bjDay, dayPlus: time.dayPlus, seasonDay: time.seasonDay, validDay: time.validDay,
 zodiacByBirth: time.zodiacByBirth, birthMonth: time.birthMonth, qi: time.qi, stage: time.stage,
 SPORTS: progress.SPORTS, AD_LIMIT: progress.AD_LIMIT, AD_STEPS: progress.AD_STEPS, EXERCISE_LIMIT: progress.EXERCISE_LIMIT,
-exerciseWisdom: progress.exerciseWisdom, qualityProbabilities: progress.qualityProbabilities, completeExercise: progress.completeExercise, adReward: progress.adReward,
+exerciseWisdom: progress.exerciseWisdom, settleExercise: progress.settleExercise, qualityProbabilities: progress.qualityProbabilities, completeExercise: progress.completeExercise, adReward: progress.adReward,
 rewardDays: progress.rewardDays, dailyGoal: progress.dailyGoal, training: progress.training, allocate: progress.allocate,
 FIELDS: race.FIELDS, START_WINDOW: race.START_WINDOW, fieldSize: race.fieldSize, sprintPace: race.sprintPace,
 snapshot: race.snapshot, standardSnapshot: race.standardSnapshot, race: race.race, position: race.position,
@@ -2112,7 +2166,13 @@ const { DEMO, validDay, seasonDay } = T;
 const AD_LIMIT = 20;
 const AD_STEPS = 500;
 const EXERCISE_LIMIT = 10;
+const PHOTO_LIMIT = 60;
 const SPORTS = ['篮球','羽毛球','足球','乒乓球','游泳','跑步','快走','骑行','跳绳','瑜伽','健身操','力量训练','爬山','网球','排球','舞蹈','滑冰','徒步'];
+function cleanPhotos(value) {
+if(!Array.isArray(value)) return [];
+const hashes=value.filter(hash=>typeof hash==='string' && /^[a-f0-9]{16}$/.test(hash));
+return [...new Set(hashes)].slice(-PHOTO_LIMIT);
+}
 function exerciseData(value, season) {
 const v=value && typeof value==='object'?value:{};
 const days=Object.keys(v.days||{}).reduce((out,date)=>{
@@ -2130,7 +2190,17 @@ const timed=p && (p.start==null||Number.isFinite(p.start)) && (p.end==null||Numb
 const plan=p && timed && SPORTS.includes(p.sport) && validDay(seasonDay(p.date,season.start)) && Number.isInteger(p.minutes) && p.minutes>=1 && p.minutes<=1440 ? {sport:p.sport,date:p.date,minutes:p.minutes} : null;
 if(plan && Number.isFinite(p.start)) plan.start=p.start;
 if(plan && Number.isFinite(p.end)) plan.end=p.end;
-return {days,counts,plan};
+return {days,counts,plan,photos:cleanPhotos(v.photos)};
+}
+function settleExercise(progress, now) {
+const plan=progress && progress.exercise && progress.exercise.plan;
+if(!plan || !Number.isInteger(plan.minutes)) return progress;
+const time=Number.isFinite(now)?now:Date.now();
+const start=Number.isFinite(plan.start)?plan.start:time;
+const due=start+plan.minutes*60000;
+const end=Number.isFinite(plan.end)?plan.end:time>=due?due:plan.end;
+if(start===plan.start && end===plan.end) return progress;
+return {...progress,exercise:{...progress.exercise,plan:{...plan,start,end}}};
 }
 function exerciseSteps(plan) {
 const base=Math.floor(plan.minutes*50/3);
@@ -2145,7 +2215,7 @@ const timed=Number.isFinite(plan.start) && Number.isFinite(plan.end);
 if(timed && plan.end-plan.start<plan.minutes*60000) return 0;
 return plan.minutes>=90?8:plan.minutes>=60?6:plan.minutes>=30?4:0;
 }
-function completeExercise(state, mode, date, rand=Math.random) {
+function completeExercise(state, mode, date, rand=Math.random, photoHash) {
 const progress=state[mode], season=mode==='demo'?DEMO:progress, exercise=progress && progress.exercise;
 if(!exercise || !exercise.plan) return state;
 const count=(exercise.counts||{})[date]||0;
@@ -2155,7 +2225,8 @@ if(steps===null) return state;
 const days={...exercise.days};
 if(steps>0) days[date]=(days[date]||0)+steps;
 const counts={...exercise.counts,[date]:count+1};
-const next={...progress,exercise:{days,counts,plan:null}};
+const photos=cleanPhotos([...(exercise.photos||[]),...(typeof photoHash==='string'?[photoHash]:[])]);
+const next={...progress,exercise:{days,counts,plan:null,photos}};
 next.training=training(progress.training,rewardDays(rewardDays(progress.days,days),progress.bonus),season);
 const wisdom=exerciseWisdom(exercise.plan);
 if(wisdom) next.training={...next.training,attributes:next.training.attributes.map((value,i)=>i===WISDOM?Math.min(ATTRIBUTE_CAPS[WISDOM],value+wisdom):value)};
@@ -2232,7 +2303,7 @@ if(!pool.length || !Number.isFinite(roll) || roll>=SKIN_AD_CHANCE) return result
 const skin=pool[Math.min(pool.length-1,Math.floor(roll*pool.length))];
 return {...result,state:grantSkin(result.state,skin),skin};
 }
-module.exports = { SPORTS, AD_LIMIT, AD_STEPS, EXERCISE_LIMIT, exerciseData, exerciseSteps, exerciseWisdom, completeExercise,
+module.exports = { SPORTS, AD_LIMIT, AD_STEPS, EXERCISE_LIMIT, exerciseData, exerciseSteps, exerciseWisdom, settleExercise, completeExercise,
 qualityProbabilities, grantPool, adReward, rewardDays, cleanBonus, cleanAdCounts, dailyGoal, training, allocate };
 },
 './core-race': (module, require) => {
@@ -2597,6 +2668,189 @@ sim.training=C.training(sim.training,sim.days,{start:sim.start});
 return true;
 }
 module.exports={createSimulation,startSeason,setRunning,advance};
+},
+'./photo-meta': (module, require) => {
+const BEIJING = 8 * 3600 * 1000;
+const WINDOW = 10 * 60000;
+const TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+function toBytes(input) {
+if (!input) return null;
+if (input instanceof ArrayBuffer) return new Uint8Array(input);
+if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+if (Array.isArray(input)) return Uint8Array.from(input);
+return null;
+}
+function hashBytes(input) {
+const bytes = toBytes(input);
+if (!bytes || !bytes.length) return null;
+let a = 0x811c9dc5, b = (0x9e3779b9 ^ bytes.length) >>> 0;
+for (let i = 0; i < bytes.length; i++) {
+a = Math.imul((a ^ bytes[i]) >>> 0, 0x01000193) >>> 0;
+b = (b + bytes[i]) >>> 0;
+b = Math.imul(b ^ (b >>> 13), 0x5bd1e995) >>> 0;
+}
+return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+}
+function formatStamp(ms) {
+const t = new Date(Number(ms) + BEIJING);
+const p = n => String(n).padStart(2, '0');
+return `${t.getUTCFullYear()}-${p(t.getUTCMonth() + 1)}-${p(t.getUTCDate())} ${p(t.getUTCHours())}:${p(t.getUTCMinutes())}`;
+}
+function parseTime(value) {
+const m = /^(\d{4})[:-](\d{2})[:-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(String(value || '').trim());
+if (!m) return null;
+const [year, month, day, hour, minute, second] = m.slice(1).map(Number);
+if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
+return Date.UTC(year, month - 1, day, hour, minute, second) - BEIJING;
+}
+function ifdEntries(view, tiff, offset, little) {
+if (!Number.isInteger(offset) || offset < 8 || tiff + offset + 2 > view.byteLength) return null;
+const count = view.getUint16(tiff + offset, little);
+if (!count || count > 256) return null;
+const entries = new Map();
+for (let i = 0; i < count; i++) {
+const at = tiff + offset + 2 + i * 12;
+if (at + 12 > view.byteLength) break;
+const tag = view.getUint16(at, little);
+const type = view.getUint16(at + 2, little);
+const size = (TYPE_SIZE[type] || 1) * view.getUint32(at + 4, little);
+let valueAt = at + 8;
+if (size > 4) {
+valueAt = tiff + view.getUint32(at + 8, little);
+if (valueAt + size > view.byteLength) continue;
+}
+entries.set(tag, { type, at: valueAt, size });
+}
+return entries.size ? entries : null;
+}
+function ascii(view, entry) {
+if (!entry || entry.type !== 2) return '';
+let text = '';
+for (let i = 0; i < entry.size; i++) {
+const code = view.getUint8(entry.at + i);
+if (!code) break;
+text += String.fromCharCode(code);
+}
+return text;
+}
+function rational(view, at, little) {
+if (at + 8 > view.byteLength) return NaN;
+const value = view.getUint32(at, little), scale = view.getUint32(at + 4, little);
+return scale ? value / scale : NaN;
+}
+function degrees(view, entry, little) {
+if (!entry || entry.type !== 5 || entry.size < 24) return NaN;
+const d = rational(view, entry.at, little), m = rational(view, entry.at + 8, little), s = rational(view, entry.at + 16, little);
+if (!Number.isFinite(d) || !Number.isFinite(m) || !Number.isFinite(s)) return NaN;
+return d + m / 60 + s / 3600;
+}
+function parseExif(input) {
+const empty = { time: null, lat: null, lng: null };
+const bytes = toBytes(input);
+if (!bytes || bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return empty;
+const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+let at = 2, tiff = null;
+while (at + 4 <= bytes.length) {
+if (bytes[at] !== 0xff) break;
+const marker = bytes[at + 1];
+if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { at += 2; continue; }
+if (marker === 0xda) break;
+const length = view.getUint16(at + 2, false);
+if (length < 2 || at + 2 + length > bytes.length) break;
+const p = at + 4;
+if (marker === 0xe1 && bytes[p] === 0x45 && bytes[p + 1] === 0x78 && bytes[p + 2] === 0x69 &&
+bytes[p + 3] === 0x66 && bytes[p + 4] === 0x00 && bytes[p + 5] === 0x00) { tiff = p + 6; break; }
+at += 2 + length;
+}
+if (tiff === null || tiff + 8 > bytes.length) return empty;
+const order = String.fromCharCode(bytes[tiff], bytes[tiff + 1]);
+if (order !== 'II' && order !== 'MM') return empty;
+const little = order === 'II';
+if (view.getUint16(tiff + 2, little) !== 42) return empty;
+const head = ifdEntries(view, tiff, view.getUint32(tiff + 4, little), little);
+if (!head) return empty;
+let time = null, lat = null, lng = null;
+const exif = head.get(0x8769);
+if (exif) {
+const entries = ifdEntries(view, tiff, view.getUint32(exif.at, little), little);
+if (entries) time = parseTime(ascii(view, entries.get(0x9003))) ?? parseTime(ascii(view, entries.get(0x9004)));
+}
+const gps = head.get(0x8825);
+if (gps) {
+const entries = ifdEntries(view, tiff, view.getUint32(gps.at, little), little);
+if (entries) {
+const la = degrees(view, entries.get(0x0002), little), ln = degrees(view, entries.get(0x0004), little);
+if (Number.isFinite(la)) lat = ascii(view, entries.get(0x0001)).toUpperCase() === 'S' ? -la : la;
+if (Number.isFinite(ln)) lng = ascii(view, entries.get(0x0003)).toUpperCase() === 'W' ? -ln : ln;
+}
+}
+return { time, lat, lng };
+}
+function checkPhoto(plan, meta, photos, hash) {
+if (!plan || !Number.isInteger(plan.minutes) || plan.minutes < 1) return { ok: false, message: '计划数据异常，请重新锁定运动计划。' };
+if (!meta || !Number.isFinite(meta.time)) {
+return { ok: false, message: '照片缺少拍摄时间。请用手机相机直接拍摄原图，不要使用截图、转发的图片或二次保存的相册图。' };
+}
+const start = Number.isFinite(plan.start) ? plan.start
+: Number.isFinite(plan.end) ? plan.end - plan.minutes * 60000 : NaN;
+if (!Number.isFinite(start)) return { ok: false, message: '计划缺少开始时间，请重新锁定运动计划。' };
+const end = Number.isFinite(plan.end) ? plan.end : start + plan.minutes * 60000;
+if (meta.time < start - WINDOW || meta.time > end + WINDOW) {
+return { ok: false, message: `照片拍摄于 ${formatStamp(meta.time)}，不在本次运动时段（${formatStamp(start)} – ${formatStamp(end)}）前后 10 分钟内。` };
+}
+if (hash && Array.isArray(photos) && photos.includes(hash)) {
+return { ok: false, message: '这张照片已经用于之前的打卡，请重新拍摄真实的运动照片。' };
+}
+const located = Number.isFinite(meta.lat) && Number.isFinite(meta.lng);
+return {
+ok: true,
+located,
+stamp: located ? `${formatStamp(meta.time)} · ${meta.lat.toFixed(4)}, ${meta.lng.toFixed(4)}` : formatStamp(meta.time),
+note: located ? '' : '照片未包含拍摄地点，本次只校验拍摄时间。'
+};
+}
+module.exports = { BEIJING, WINDOW, toBytes, hashBytes, formatStamp, parseTime, parseExif, checkPhoto };
+},
+'./photo-review': (module, require) => {
+const FIELD = 'photo';
+function parseVerdict(value) {
+let data = value;
+if (typeof value === 'string') {
+const text = value.trim();
+const start = text.indexOf('{'), end = text.lastIndexOf('}');
+if (start < 0 || end <= start) return null;
+try { data = JSON.parse(text.slice(start, end + 1)); } catch (_) { return null; }
+}
+if (!data || typeof data !== 'object') return null;
+const hasShape = typeof data.person === 'boolean' || typeof data.sport === 'boolean';
+if (!hasShape) return typeof data.ok === 'boolean' ? { ok: data.ok, reason: reasonOf(data) } : null;
+const screenshot = data.screenshot === true;
+return { ok: data.person === true && data.sport === true && !screenshot, reason: reasonOf(data) };
+}
+function reasonOf(data) {
+return typeof data.reason === 'string' ? data.reason.trim().slice(0, 60) : '';
+}
+function reviewPhoto(wx, url, filePath, formData, done) {
+let settled = false;
+const finish = result => { if (!settled) { settled = true; done(result); } };
+if (!url) return finish({ ok: false, message: '未配置照片审核服务。' });
+if (!wx || typeof wx.uploadFile !== 'function') return finish({ ok: false, message: '当前环境无法上传照片审核。' });
+try {
+wx.uploadFile({
+url, filePath, name: FIELD, formData: formData || {}, timeout: 20000,
+success: res => {
+const status = res && typeof res.statusCode === 'number' ? res.statusCode : 0;
+if (status < 200 || status >= 300) return finish({ ok: false, message: '照片审核服务返回异常，请稍后重试。' });
+const verdict = parseVerdict(res && res.data);
+if (!verdict) return finish({ ok: false, message: '照片审核服务返回内容无法识别，打卡未完成。' });
+if (!verdict.ok) return finish({ ok: false, message: verdict.reason || '照片未包含本人与运动元素。', verdict });
+finish({ ok: true, message: verdict.reason || '', verdict });
+},
+fail: () => finish({ ok: false, message: '照片审核上传失败，请检查网络后重试。' })
+});
+} catch (_) { finish({ ok: false, message: '照片审核上传失败，请稍后重试。' }); }
+}
+module.exports = { parseVerdict, reviewPhoto };
 },
 './race-motion': (module, require) => {
 'use strict';
@@ -4547,9 +4801,16 @@ input.style.display='none';document.body.appendChild(input);
 let finished=false;
 const finish=file=>{
 if(finished)return;
+if(!file || !file.type.startsWith('image/')) {finished=true;input.remove();options.fail();return;}
+const reader=new FileReader();
+reader.onload=()=>{
+if(finished)return;
 finished=true;input.remove();
-if(file && file.type.startsWith('image/')) options.success({tempFilePaths:['selected']});
-else options.fail();
+this.__pickedBytes=reader.result;
+options.success({tempFilePaths:['selected']});
+};
+reader.onerror=()=>{if(finished)return;finished=true;input.remove();options.fail();};
+reader.readAsArrayBuffer(file);
 };
 input.addEventListener('change',()=>finish(input.files && input.files[0]));
 input.addEventListener('cancel',()=>finish());
@@ -4612,7 +4873,7 @@ function size() {
 const { width, height } = canvas.getBoundingClientRect();
 return {width,height,density:window.devicePixelRatio};
 }
-const app=mount({canvas,wx,roster,...size(),stepEndpoint:'',
+const app=mount({canvas,wx,roster,...size(),stepEndpoint:'',photoReviewEndpoint:'',
 devMode:window.__zodiacDevMode!==false,
 createAudioContext:()=>{const AudioContext=window.AudioContext||window.webkitAudioContext;return AudioContext?new AudioContext():null;},
 storageNotice:()=>storage?'':'本次进度不会写入磁盘，关闭后将丢失。',raf:fn=>requestAnimationFrame(fn)});
