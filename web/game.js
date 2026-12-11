@@ -738,27 +738,27 @@ text(simulationHome?`模拟任务 · 运动补充 ${num(day?state.real.exercise.
 const note=homeNote(ctx);
 wrap(note,29,sy+151,LW-58,14,B.dim,FS.cap);
 const ay=sy+173+noteExtra(ctx);
-card(13,ay,LW-26,194);
+card(13,ay,LW-26,200);
 cardHead('训练能力',ay+20,`可分配 ${currentTraining().points} 点  ›`,()=>show('training'));
 const attributes=currentAttributes();
 C.ATTRIBUTES.forEach((label,i)=>{
-const ry=ay+48+i*21;
+const ry=ay+50+i*22;
 text(label,29,ry,FS.cap,B.dim,true);
 const value=attributes[i];
 bar(119,ry-4,LW-224,8,value/C.ATTRIBUTE_CAPS[i],['#db8fa5','#80bda9','#d6ac70','#a494c6','#83b4cf','#e0be65'][i]);
 if(currentTraining().points>0) {
-rect(LW-90,ry-7,14,14,7,B.blush);
+rect(LW-94,ry-11,22,22,11,B.blush);
 text('+',LW-83,ry,FS.body,B.pink,true,'center');
-hit(LW-94,ry-8,22,16,()=>show('training'));
+hit(LW-98,ry-14,30,30,()=>show('training'));
 }
 text(num(value),LW-29,ry,FS.sub,B.light,true,'right');
 });
-text('每日达标获得 2 点 · 点击训练能力分配',29,ay+176,FS.cap,B.dim);
-const by=ay+204, btnH=54, gap=12;
+text('每日达标获得 2 点 · 点击训练能力分配',29,ay+182,FS.cap,B.dim);
+const by=ay+210, btnH=54, gap=12;
 const leftW=Math.round((LW-26-gap)*.54), rightX=13+leftW+gap, rightW=LW-26-gap-leftW;
 adButton(13,by,leftW,btnH);
 button('运动定制计划',rightX,by,rightW,btnH,()=>{ctx.exerciseMessage='';show('exercise');},'blue');
-text(simulationHome?'模拟广告 · 奖励仅限模拟':rewardedAdUnitId?'完整观看后领取奖励':'广告未配置，不发放奖励',13+leftW/2,by+btnH+16,FS.cap,B.dim,false,'center');
+text(simulationHome?'模拟广告 · 奖励仅限模拟':rewardedAdUnitId?'完整观看后领取奖励':'广告未配置，不发放奖励',13+leftW/2,by+btnH+12,FS.cap,B.dim,false,'center');
 if(elapsed>=feedBubbleStart && elapsed<feedDuration) {
 const pop=Math.min(1,(elapsed-feedBubbleStart)/200);
 g.save();g.globalAlpha=pop*Math.min(1,(feedDuration-elapsed)/300);
@@ -4629,4 +4629,4 @@ if (boot) boot.remove();
 console.error(error);
 }
 })();
-;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="4ecc7d27fa"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
+;(function(){try{if(!window.fetch)return;fetch('web/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!=="d54098e5a2"&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
