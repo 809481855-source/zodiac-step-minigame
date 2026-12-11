@@ -38,7 +38,7 @@ function exercise(ctx, y, h) {
   const current=active(), day=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
   const done=day?(exercise.counts||{})[day]||0:0, left=Math.max(0,C.EXERCISE_LIMIT-done);
   text('运动定制计划',36,y+32,FS.sheet,B.light,true);
-  wrap(simulationHome?'开发模拟：照片只做本地校验（拍摄时间+去重），不上传、不保存。':ctx.photoReviewEndpoint?'照片要同时出现本人与运动元素，AI 审核通过才发奖；照片仅用于本次审核，不保存。':'照片要同时出现本人与运动元素；未配置审核服务时只校验拍摄时间并防止重复用图，照片不保存。',36,y+68,LW-72,19,B.dim,FS.sub);
+  wrap(simulationHome?'开发模拟：照片只做本地校验（拍摄时间+去重），不上传、不保存。':ctx.photoReviewEndpoint?'照片要同时出现本人与运动元素，AI 审核通过才发奖；照片仅用于本次审核，不保存。':'照片要同时出现本人与运动元素；未配置审核服务时只检查照片是否带拍摄时间并防止重复用图，照片不保存。',36,y+68,LW-72,19,B.dim,FS.sub);
   text(plan?`已锁定：${plan.sport} · ${plan.minutes} 分钟`:'运动项目',36,y+132,FS.body,B.light,true);
   text(`今日 ${done}/${C.EXERCISE_LIMIT} 次`,LW-36,y+132,FS.sub,left>0?B.pink:B.dim,true,'right');
   button(plan?plan.sport:exerciseSport||'选择运动项目',36,y+152,LW-72,BTN.md,!plan?()=>{ctx.exerciseDraft=exerciseSport;show('sports');}:null,plan?'disabled':'outline');
@@ -81,7 +81,7 @@ function exerciseStop(ctx, y) {
   const { state, text, wrap, button, show, persist, LW } = ctx;
   const p=state[state.mode].exercise.plan;
   text('提前结束运动',36,y+34,FS.sheet,B.light,true);
-  wrap('未到计划时长就结束，补充步数将按已运动时间比例折算，确认结束本次运动吗？',36,y+82,LW-72,20,B.dim,FS.body);
+  wrap('未到计划时长就结束，补充步数将按已运动时间比例折算，收益较低；照片审核会放宽为「与运动相关即可」，确认结束本次运动吗？',36,y+82,LW-72,20,B.dim,FS.body);
   const bw=(LW-72-18)/2;
   button('继续运动',36,y+158,bw,BTN.md,()=>show('exercise'),'outline');
   button('确认结束',36+bw+18,y+158,bw,BTN.md,()=>{
@@ -96,10 +96,11 @@ function photoRules(ctx, y) {
   const plan=state[state.mode].exercise.plan;
   const start=plan&&Number.isFinite(plan.start)?plan.start:null;
   const end=plan&&Number.isFinite(plan.end)?plan.end:start&&plan?start+plan.minutes*60000:null;
+  const early=!!(plan&&Number.isFinite(plan.start)&&Number.isFinite(plan.end)&&plan.end-plan.start<plan.minutes*60000);
   text('打卡照片要求',36,y+34,FS.sheet,B.light,true);
-  wrap('打卡奖励只发给真实运动。提交前请确认以下四条：',36,y+70,LW-72,20,B.dim,FS.body);
+  wrap(early?'本次为提前结束：收益按实际时长折算，审核只要求照片与运动相关。':'打卡奖励只发给真实运动。提交前请确认以下四条：',36,y+70,LW-72,20,B.dim,FS.body);
   const rules=[
-    ['本人 + 运动元素','照片里要能看到你本人，并同时出现球场、跑道、器械、瑜伽垫、运动装备等运动场景。'],
+    [early?'运动相关':'本人 + 运动元素',early?'照片里要有运动场景或装备：球场、跑道、器械、瑜伽垫、运动服、汗水等。':'照片里要能看到你本人，并同时出现球场、跑道、器械、瑜伽垫、运动装备等运动场景。'],
     ['现场拍摄原图','用手机相机直接拍摄并保留原始信息；截图、翻拍、网图、修图都会被判为不合格。'],
     ['拍摄时间要对','照片必须带拍摄时间，且落在本次运动时段内；地点信息缺失只提示，不阻断打卡。'],
     ['一张只能一次','同一张照片不能重复打卡；照片只用于本次审核，不公开、不长期保存。']
@@ -113,8 +114,29 @@ function photoRules(ctx, y) {
   });
   text(plan?`本次计划：${plan.sport} · ${plan.minutes} 分钟`:'本次计划：未锁定',36,y+398,FS.cap,B.light,true);
   text(start&&end?`拍摄时间需在 ${P.formatStamp(start)} – ${P.formatStamp(end)} 前后 10 分钟内`:'锁定计划后才知道有效拍摄时间',36,y+418,FS.cap,B.dim);
-  text(photoReviewEndpoint?'提交后会由 AI 审核照片内容，通过才发奖。':'当前未配置 AI 审核服务，本次只做本地校验。',36,y+438,FS.cap,photoReviewEndpoint?B.dim:B.pink);
+  text(photoReviewEndpoint?'提交后会由 AI 审核照片内容，通过才发奖。':'当前未配置 AI 审核服务，试玩模式只检查照片是否带拍摄时间。',36,y+438,FS.cap,photoReviewEndpoint?B.dim:B.pink);
   button('我承诺真实运动 · 选择照片',36,y+456,LW-72,BTN.lg,()=>ctx.photoExercise(),'primary');
   button('返回',36,y+516,LW-72,BTN.md,()=>show('exercise'));
 }
-module.exports = { sports, exercise, exerciseStop, photoRules };
+// 打卡结果弹窗：成功列清奖励，失败写清原因和是否扣次数，避免玩家不知道发生了什么。
+function checkinResult(ctx, y, h) {
+  const { checkinResult:result, text, wrap, linesOf, button, rect, show, LW } = ctx;
+  const ok=!!(result && result.ok), message=result?result.message:'打卡未完成。';
+  text(ok?'打卡成功':'打卡失败',36,y+34,FS.sheet,ok?B.leaf:B.pink,true);
+  rect(36,y+56,LW-72,2,1,ok?B.mint:B.rose);
+  const lines=Math.max(1,linesOf(message,LW-72,FS.body).length);
+  wrap(message,36,y+84,LW-72,22,B.light,FS.body);
+  let cursor=y+84+lines*22+10;
+  if(result && result.detail) {
+    const detail=linesOf(result.detail,LW-72,FS.cap).length;
+    rect(36,cursor-8,LW-72,detail*18+16,R.md,'#f7f1e5');
+    wrap(result.detail,48,cursor+4,LW-96,18,B.dim,FS.cap);
+  }
+  if(ok) button('返回打卡页',36,y+h-78,LW-72,BTN.lg,()=>show('exercise'),'primary');
+  else {
+    const bw=(LW-72-12)/2;
+    button('重新选择照片',36,y+h-78,bw,BTN.md,()=>{ctx.exerciseMessage='';show('photoRules');},'primary');
+    button('返回打卡页',36+bw+12,y+h-78,bw,BTN.md,()=>show('exercise'));
+  }
+}
+module.exports = { sports, exercise, exerciseStop, photoRules, checkinResult };

@@ -175,11 +175,13 @@ test('Exercise UI keeps locked plan after photo cancellation and completes only 
   assert.equal(s.saved().real.exercise.plan.sport,'篮球');
   s.refresh();assert.ok(s.has('倒计时中…'));s.advance(30*60000);
   s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.fail());s.refresh();
+  assert.ok(s.has('打卡失败'));assert.ok(s.labels.some(x=>x.text.includes('照片选择取消或失败')));
   assert.ok(s.saved().real.exercise.plan);assert.deepEqual(s.saved().real.exercise.days,{});
-  s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  s.click('重新选择照片');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  assert.ok(s.has('打卡成功'));assert.ok(s.labels.some(x=>x.text.includes('拍摄时间：')));
   assert.equal(s.saved().real.exercise.days[season.start],500);
   assert.equal(s.saved().real.exercise.plan,null);
-  assert.ok(s.has('今日 1/10 次'));
+  s.click('返回打卡页');assert.ok(s.has('今日 1/10 次'));
 });
 test('Exercise countdown gates check-in and early stop settles by elapsed ratio', () => {
   let choose;
@@ -247,9 +249,60 @@ test('打卡前必须确认照片规则，缺少拍摄时间不会发奖', () =>
   s.click('返回');assert.equal(s.has('打卡照片要求'),false);
   s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');
   s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  assert.ok(s.has('打卡失败'));
   assert.ok(s.labels.some(x=>x.text.includes('照片缺少拍摄时间')));
+  assert.ok(s.labels.some(x=>x.text.includes('本次没有扣除打卡次数')));
+  // 结果弹窗按内容收缩：说明与操作按钮间距固定，按钮贴在卡片底部而不是悬在中间。
+  const detail=s.labels.find(x=>x.text.includes('本次没有扣除打卡次数'));
+  const action=s.labels.find(x=>x.text==='重新选择照片');
+  assert.ok(detail&&action);
+  assert.ok(action.y-detail.y>=16&&action.y-detail.y<=80,`说明与按钮间距异常：${action.y-detail.y}`);
   assert.deepEqual(s.saved().real.exercise.days,{});
   assert.deepEqual(s.saved().real.exercise.photos,[]);
+});
+test('未配置审核服务时，本地测试照片即使早于计划时段也能打卡', () => {
+  let choose;
+  const start=Date.parse('2026-12-09T10:00Z');
+  const s=session({raw:realSave(),keyboard:{chooseImage:options=>{choose=options;}},photo:()=>exifJpeg(start-6*3600000)});
+  s.click('运动定制计划');s.click('选择运动项目');s.click('羽毛球');s.click('选定');s.click('锁定计划');s.advance(30*60000);s.refresh();
+  s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  assert.ok(s.has('打卡成功'));
+  assert.equal(s.saved().real.exercise.days[season.start],500);
+});
+test('提前结束运动时，只有运动元素的照片也能通过审核', () => {
+  let choose, sent;
+  const s=session({raw:realSave(),photoReviewEndpoint:'https://game.example/photo/review',keyboard:{
+    chooseImage:options=>{choose=options;},
+    uploadFile:options=>{sent=options.formData;options.success({statusCode:200,data:'{"person":false,"sport":true,"screenshot":false,"reason":"球拍特写"}'});}
+  }});
+  s.click('运动定制计划');s.click('选择运动项目');s.click('篮球');s.click('选定');s.click('锁定计划');s.advance(10*60000);s.refresh();
+  s.click('提前结束运动');s.click('确认结束');s.refresh();
+  s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  assert.equal(sent.early,'1');
+  assert.ok(s.has('打卡成功'));
+  assert.equal(s.saved().real.exercise.days[season.start],166);
+});
+
+test('配置审核服务时，AI 拒绝会给出失败原因且不发奖', () => {
+  let choose, uploads=0, verdict='{"person":true,"sport":false,"reason":"未见运动元素"}';
+  const s=session({raw:realSave(),photoReviewEndpoint:'https://game.example/photo/review',keyboard:{
+    chooseImage:options=>{choose=options;},
+    uploadFile:options=>{uploads++;options.success({statusCode:200,data:verdict});}
+  }});
+  s.click('运动定制计划');s.click('选择运动项目');s.click('篮球');s.click('选定');s.click('锁定计划');s.advance(30*60000);s.refresh();
+  s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  assert.equal(uploads,1);
+  assert.ok(s.has('打卡失败'));
+  assert.ok(s.labels.some(x=>x.text.includes('照片未通过审核：未见运动元素')));
+  assert.deepEqual(s.saved().real.exercise.days,{});
+  // 审核通过才发奖，并在结果里写明审核方式
+  verdict='{"person":true,"sport":true,"screenshot":false}';
+  s.click('重新选择照片');s.click('我承诺真实运动 · 选择照片');
+  s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
+  assert.equal(uploads,2);
+  assert.ok(s.has('打卡成功'));
+  assert.ok(s.labels.some(x=>x.text.includes('审核：AI 审核通过')));
+  assert.equal(s.saved().real.exercise.days[season.start],500);
 });
 test('同一张照片不能重复打卡，成功时记录拍摄时间与指纹', () => {
   let choose;
@@ -259,7 +312,9 @@ test('同一张照片不能重复打卡，成功时记录拍摄时间与指纹',
   s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
   assert.equal(s.saved().real.exercise.counts[season.start],1);
   assert.equal(s.saved().real.exercise.photos.length,1);
-  assert.ok(s.labels.some(x=>x.text.includes('打卡完成（2026-12-09 18:30）')));
+  assert.ok(s.has('打卡成功'));
+  assert.ok(s.labels.some(x=>x.text.includes('拍摄时间：2026-12-09 18:30')));
+  assert.ok(s.labels.some(x=>x.text.includes('补充步数 +500')));
   s.click('×');s.click('运动定制计划');s.click('锁定计划');s.advance(30*60000);s.refresh();
   s.click('选择照片并打卡');s.click('我承诺真实运动 · 选择照片');s.atTime(()=>choose.success({tempFilePaths:['local']}));s.refresh();
   assert.ok(s.labels.some(x=>x.text.includes('之前的打卡')));
@@ -539,11 +594,11 @@ const exifJpeg = (ms, gps) => {
   const jpeg = [0xff, 0xd8, 0xff, 0xe1, (length >> 8) & 255, length & 255, 0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff, 0xff, 0xd9];
   return Uint8Array.from(jpeg);
 };
-function session({ width=390,height=844,top=0,bottom=0,raw,keyboard={},photo,rewardedAdUnitId,now=Date.parse('2026-12-09T10:00Z') }={}) {
+function session({ width=390,height=844,top=0,bottom=0,raw,keyboard={},photo,photoReviewEndpoint,rewardedAdUnitId,now=Date.parse('2026-12-09T10:00Z') }={}) {
   const surface=mockCanvas();let frame,save=raw;
   const roster={image:(animal,id)=>({state:'ready',image:{ animal,id: id||'original',width:330,height:250 }})};
   // 测试固定关闭开发者模式，避免默认开发模拟影响正式数据断言
-  const app=mount({canvas:surface.api,wx:{...keyboard,getStorageSync:()=>raw,setStorageSync:(_,s)=>{save=JSON.parse(JSON.stringify(s));},getFileSystemManager:()=>({readFileSync:()=>photo?photo(now):exifJpeg(now)})},width,height,top,bottom,density:1,intro:false,roster,rewardedAdUnitId,devMode:false,raf:fn=>{frame=fn;}});
+  const app=mount({canvas:surface.api,wx:{...keyboard,getStorageSync:()=>raw,setStorageSync:(_,s)=>{save=JSON.parse(JSON.stringify(s));},getFileSystemManager:()=>({readFileSync:()=>photo?photo(now):exifJpeg(now)})},width,height,top,bottom,density:1,intro:false,roster,rewardedAdUnitId,photoReviewEndpoint,devMode:false,raf:fn=>{frame=fn;}});
   const refresh=()=>{ const real=Date.now;Date.now=()=>now;try{frame();}finally{Date.now=real;} };
   const tap=(x,y)=>{const real=Date.now;Date.now=()=>now;try{app.tap(x,y);}finally{Date.now=real;}refresh();};
   const click=(label,last=false)=>{const {x,y}=surface.label(label,last);tap(x,y);};

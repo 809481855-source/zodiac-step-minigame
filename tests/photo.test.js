@@ -93,6 +93,19 @@ test('照片时间必须落在计划时段，定位缺失只提示，重复用�
   assert.equal(P.checkPhoto({ ...plan, end: start + 10 * 60000 }, { time: start + 21 * 60000, lat: null, lng: null }, [], 'h').ok, false);
 });
 
+test('未配置审核服务时只要求照片带拍摄时间，不校验运动时段', () => {
+  const start = Date.parse('2026-12-09T10:00:00Z');
+  const plan = { sport: '羽毛球', minutes: 30, date: '2026-12-09', start };
+  const old = { time: start - 24 * 3600000, lat: null, lng: null };
+  assert.equal(P.checkPhoto(plan, old, [], 'a1a1a1a1a1a1a1a1', { loose: true }).ok, true);
+  assert.equal(P.checkPhoto(plan, old, [], 'a1a1a1a1a1a1a1a1').ok, false);
+  const future = P.checkPhoto(plan, { time: Date.now() + 60 * 60000, lat: null, lng: null }, [], 'b2b2b2b2b2b2b2b2', { loose: true });
+  assert.equal(future.ok, false);
+  assert.ok(future.message.includes('晚于当前时间'));
+  assert.equal(P.checkPhoto(plan, { time: null }, [], 'c3c3c3c3c3c3c3c3', { loose: true }).ok, false);
+  assert.equal(P.checkPhoto(plan, old, ['a1a1a1a1a1a1a1a1'], 'a1a1a1a1a1a1a1a1', { loose: true }).ok, false);
+});
+
 test('照片结算只依赖墙钟，退出游戏后仍按计划补齐时长', () => {
   const plan = (value = {}) => ({ exercise: { days: {}, counts: {}, photos: [], plan: { sport: '跑步', minutes: 30, date: '2026-12-09', start: 1000, ...value } } });
   const fresh = plan();
@@ -128,6 +141,11 @@ test('审核结论解析兼容纯 JSON、代码块与字段式结论', () => {
   assert.equal(parseVerdict({ person: true, sport: true, screenshot: true }).ok, false);
   assert.equal(parseVerdict('看不清'), null);
   assert.equal(parseVerdict(null), null);
+  // 提前结束的打卡收益低，只要求与运动相关：没有人也算通过，截图仍然拒绝
+  assert.deepEqual(parseVerdict({ person: false, sport: true, screenshot: false, reason: '球拍特写' }, { requirePerson: false }), { ok: true, reason: '球拍特写' });
+  assert.equal(parseVerdict({ person: false, sport: false, screenshot: false }, { requirePerson: false }).ok, false);
+  assert.equal(parseVerdict({ person: false, sport: true, screenshot: true }, { requirePerson: false }).ok, false);
+  assert.equal(parseVerdict({ person: false, sport: true, screenshot: false }).ok, false);
 });
 
 test('上传审核失败与异常返回都不会放行打卡', () => {
@@ -149,6 +167,11 @@ test('上传审核失败与异常返回都不会放行打卡', () => {
   assert.ok(rejected.message.includes('未见运动元素'));
   const passed = run({ uploadFile: options => options.success({ statusCode: 200, data: '{"person":true,"sport":true,"screenshot":false}' }) }, 'https://game.example/photo/review');
   assert.equal(passed.ok, true);
+  // 提前结束：只要运动相关即可
+  let relaxed;
+  reviewPhoto({ uploadFile: options => options.success({ statusCode: 200, data: '{"person":false,"sport":true,"screenshot":false,"reason":"球场"}' }) },
+    'https://game.example/photo/review', 'local', {}, value => { relaxed = value; }, { requirePerson: false });
+  assert.equal(relaxed.ok, true);
   let sent;
   run({ uploadFile: options => { sent = options; options.success({ statusCode: 200, data: '{"ok":true}' }); } }, 'https://game.example/photo/review');
   assert.equal(sent.name, 'photo');
@@ -192,6 +215,23 @@ test('审核服务把照片交给视觉模型，只回结论', async () => {
     assert.equal(sent.model, 'vision-mini');
     assert.ok(sent.messages[0].content[1].image_url.url.startsWith('data:image/jpeg;base64,'));
     assert.ok(sent.messages[0].content[0].text.includes('跑步'));
+  });
+});
+
+test('提前结束的打卡只要求照片与运动相关，服务端按放宽规则判定', async () => {
+  const prompts = [];
+  const fake = async (url, options) => {
+    prompts.push(JSON.parse(options.body).messages[0].content[0].text);
+    return { ok: true, json: async () => ({ choices: [{ message: { content: '{"person":false,"sport":true,"screenshot":false,"reason":"球拍特写"}' } }] }) };
+  };
+  await withServer(config, fake, async base => {
+    const early = await post(base, exifJpeg(Date.now()), { sport: '羽毛球', minutes: '30', early: '1' });
+    assert.equal(early.status, 200);
+    assert.deepEqual(await early.json(), { ok: true, reason: '球拍特写' });
+    assert.ok(prompts[0].includes('提前结束'));
+    const normal = await post(base, exifJpeg(Date.now()), { sport: '羽毛球', minutes: '30', early: '0' });
+    assert.deepEqual(await normal.json(), { ok: false, reason: '球拍特写' });
+    assert.ok(prompts[1].includes('person'));
   });
 });
 

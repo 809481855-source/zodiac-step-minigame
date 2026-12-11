@@ -130,7 +130,10 @@ function parseExif(input) {
 }
 
 // 时间严格（必须落在计划时段前后 10 分钟内），定位宽松（缺失只提示，不阻断）。
-function checkPhoto(plan, meta, photos, hash) {
+// options.loose 用于未配置审核服务的试玩/本地测试：只要求照片带拍摄时间且不是未来时间，
+// 这样固定测试照片可以在本地反复走通打卡；一旦接入审核服务就恢复严格时段校验。
+function checkPhoto(plan, meta, photos, hash, options) {
+  const loose = !!(options && options.loose);
   if (!plan || !Number.isInteger(plan.minutes) || plan.minutes < 1) return { ok: false, message: '计划数据异常，请重新锁定运动计划。' };
   if (!meta || !Number.isFinite(meta.time)) {
     return { ok: false, message: '照片缺少拍摄时间。请用手机相机直接拍摄原图，不要使用截图、转发的图片或二次保存的相册图。' };
@@ -139,8 +142,10 @@ function checkPhoto(plan, meta, photos, hash) {
     : Number.isFinite(plan.end) ? plan.end - plan.minutes * 60000 : NaN;
   if (!Number.isFinite(start)) return { ok: false, message: '计划缺少开始时间，请重新锁定运动计划。' };
   const end = Number.isFinite(plan.end) ? plan.end : start + plan.minutes * 60000;
-  if (meta.time < start - WINDOW || meta.time > end + WINDOW) {
-    return { ok: false, message: `照片拍摄于 ${formatStamp(meta.time)}，不在本次运动时段（${formatStamp(start)} – ${formatStamp(end)}）前后 10 分钟内。` };
+  if (loose ? meta.time > Date.now() + WINDOW : (meta.time < start - WINDOW || meta.time > end + WINDOW)) {
+    return { ok: false, message: loose
+      ? `照片拍摄于 ${formatStamp(meta.time)}，晚于当前时间，请检查手机时间后重试。`
+      : `照片拍摄于 ${formatStamp(meta.time)}，不在本次运动时段（${formatStamp(start)} – ${formatStamp(end)}）前后 10 分钟内。` };
   }
   if (hash && Array.isArray(photos) && photos.includes(hash)) {
     return { ok: false, message: '这张照片已经用于之前的打卡，请重新拍摄真实的运动照片。' };

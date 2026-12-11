@@ -27,6 +27,7 @@ function overlay(ctx) {
   if(modal==='exercise') exercise.exercise(ctx,y,h);
   else if(modal==='exerciseStop') exercise.exerciseStop(ctx,y);
   else if(modal==='photoRules') exercise.photoRules(ctx,y);
+  else if(modal==='checkinResult') exercise.checkinResult(ctx,y,h);
   else if(modal==='adResult') growth.adResultPage(ctx,y);
   else if(modal==='snacks') growth.snacks(ctx,y);
   else if(modal==='snackHelp') growth.snackHelp(ctx,y);

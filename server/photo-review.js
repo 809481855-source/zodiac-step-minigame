@@ -14,6 +14,13 @@ const PROMPT = [
   '3) screenshot：是否是手机屏幕截图、翻拍屏幕或带明显 UI 水印的图片。',
   '只输出 JSON，不要输出其他文字：{"person":true或false,"sport":true或false,"screenshot":true或false,"reason":"不超过 20 字的中文原因"}'
 ].join('\n');
+// 提前结束的打卡收益按实际时长折算，内容审核放宽：不要求出现本人，只要与运动相关即可。
+const EARLY_PROMPT = [
+  '你是运动打卡照片的审核员，本次是玩家提前结束运动，收益已按实际时长折算。只判断这张照片，不要展开解释。',
+  '1) sport：画面是否与运动或锻炼相关（球场、跑道、泳池、器械、瑜伽垫、运动装备、运动服、出汗、运动记录等）。',
+  '2) screenshot：是否是手机屏幕截图、翻拍屏幕或带明显 UI 水印的图片。',
+  '出现真人更好，但不要求必须有人。只输出 JSON，不要输出其他文字：{"person":true或false,"sport":true或false,"screenshot":true或false,"reason":"不超过 20 字的中文原因"}'
+].join('\n');
 
 function fail(status, reason) { throw Object.assign(Error(reason), { status, reason }); }
 
@@ -80,14 +87,19 @@ function context(fields) {
   return rows.length ? '\n打卡上下文：' + rows.join('，') : '';
 }
 
+function earlyOf(fields) {
+  return fields && (fields.early === '1' || fields.early === 'true');
+}
+
 function createReviewer(config, fetchImpl = fetch) {
   if (!config || !config.url || !config.key || !config.model) throw Error('Photo reviewer is not configured.');
   return async function review(input) {
+    const early = earlyOf(input.fields);
     const payload = {
       model: config.model, temperature: 0, max_tokens: 160, messages: [{
         role: 'user',
         content: [
-          { type: 'text', text: PROMPT + context(input.fields || {}) },
+          { type: 'text', text: (early ? EARLY_PROMPT : PROMPT) + context(input.fields || {}) },
           { type: 'image_url', image_url: { url: `data:${input.type};base64,${input.bytes.toString('base64')}` } }
         ]
       }]
@@ -104,7 +116,7 @@ function createReviewer(config, fetchImpl = fetch) {
     let data;
     try { data = await response.json(); } catch (_) { fail(502, 'VERDICT'); }
     const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-    const verdict = parseVerdict(text);
+    const verdict = parseVerdict(text, { requirePerson: !early });
     if (!verdict) fail(502, 'VERDICT');
     return { ok: verdict.ok, reason: verdict.reason };
   };

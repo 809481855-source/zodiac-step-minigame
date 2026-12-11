@@ -101,7 +101,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
   let adResult = null;
   let realAdBusy = false;
   let feeding = null;
-  let exerciseSport='', exerciseDraft='', exerciseMinutes='30', exerciseMessage='', choosingPhoto=false;
+  let exerciseSport='', exerciseDraft='', exerciseMinutes='30', exerciseMessage='', choosingPhoto=false, checkinResult=null;
   const competition=createCompetition(wx,competitionEndpoint);
   const kinds=event.kinds;
   let eventKind='national', events=[], ranking=null, eventMessage='', eventBusy=false, province='', inviteCode='';
@@ -146,46 +146,58 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     try { if(typeof wx.getFileSystemManager==='function') return wx.getFileSystemManager().readFileSync(path); } catch (_) {}
     return null;
   }
+  // 每次打卡都给出明确结果弹窗：成功列奖励，失败写清原因，绝不静默。
+  function checkinFeedback(ok, message, detail='') {
+    choosingPhoto=false;
+    exerciseMessage=message;
+    checkinResult={ok,message,detail};
+    show('checkinResult');
+  }
   function photoExercise() {
     if(choosingPhoto) return;
-    if(typeof wx.chooseImage!=='function') { exerciseMessage='当前环境无法选择照片。';return; }
+    if(typeof wx.chooseImage!=='function') { checkinFeedback(false,'当前环境无法选择照片。','请更新微信或在支持拍照的客户端中打卡。');return; }
     const mode=state.mode, wasSimulation=simulationHome, current=active(), currentSeason=current.season, date=C.validDay(current.today)?C.dayPlus(current.season.start,current.today):null;
-    if(!date || ((state[mode].exercise.counts||{})[date]||0)>=C.EXERCISE_LIMIT) { exerciseMessage='今日打卡次数已用完或不在赛季内。';return; }
+    if(!date || ((state[mode].exercise.counts||{})[date]||0)>=C.EXERCISE_LIMIT) { checkinFeedback(false,'今日打卡次数已用完或不在赛季内。');return; }
     finishExercise(Date.now());
     choosingPhoto=true;
     wx.chooseImage({count:1,sizeType:['original'],sourceType:['album','camera'],success:res=>{
       const path=res && Array.isArray(res.tempFilePaths) && res.tempFilePaths[0];
-      if(!path) {choosingPhoto=false;show('exercise');exerciseMessage='未选择照片，打卡未完成。';return;}
+      if(!path) {checkinFeedback(false,'照片选择取消或失败，打卡未完成。','未选择照片不会扣除打卡次数，可重新选择一张原图。');return;}
       const picked=active(), pickedDay=C.validDay(picked.today)?C.dayPlus(picked.season.start,picked.today):null;
-      if(simulationHome!==wasSimulation || state.mode!==mode || pickedDay!==date || picked.season.id!==currentSeason.id || picked.season.start!==currentSeason.start || picked.season.account!==currentSeason.account) {choosingPhoto=false;show('exercise');exerciseMessage='日期、模式或账户已变化，请重新打卡。';return;}
+      if(simulationHome!==wasSimulation || state.mode!==mode || pickedDay!==date || picked.season.id!==currentSeason.id || picked.season.start!==currentSeason.start || picked.season.account!==currentSeason.account) {checkinFeedback(false,'日期、模式或账户已变化，请重新打卡。');return;}
       const plan=state[mode].exercise.plan;
       const bytes=photoBytes(path);
-      if(!bytes) {choosingPhoto=false;show('exercise');exerciseMessage='无法读取照片文件，请选择手机相册里的原图重试。';return;}
+      if(!bytes) {checkinFeedback(false,'无法读取照片文件，打卡未完成。','请选择手机相册里的原图（不要用截图、转发或二次保存的图片）。');return;}
       const hash=P.hashBytes(bytes), meta=P.parseExif(bytes);
-      const check=P.checkPhoto(plan,meta,state[mode].exercise.photos,hash);
-      if(!hash || !check.ok) {choosingPhoto=false;show('exercise');exerciseMessage=check.ok?'无法识别照片，请重新拍摄。':check.message;return;}
+      const check=P.checkPhoto(plan,meta,state[mode].exercise.photos,hash,{loose:!photoReviewEndpoint});
+      if(!hash || !check.ok) {checkinFeedback(false,check.ok?'无法识别照片，请重新拍摄。':check.message,'本次没有扣除打卡次数，可重新拍摄后再试。');return;}
       const complete=review=>{
         const now=active(), nowDay=C.validDay(now.today)?C.dayPlus(now.season.start,now.today):null;
-        if(simulationHome!==wasSimulation || state.mode!==mode || nowDay!==date || now.season.id!==currentSeason.id || now.season.start!==currentSeason.start || now.season.account!==currentSeason.account) {choosingPhoto=false;show('exercise');exerciseMessage='日期、模式或账户已变化，请重新打卡。';return;}
+        if(simulationHome!==wasSimulation || state.mode!==mode || nowDay!==date || now.season.id!==currentSeason.id || now.season.start!==currentSeason.start || now.season.account!==currentSeason.account) {checkinFeedback(false,'日期、模式或账户已变化，请重新打卡。');return;}
         if(simulationHome) state.real={...state.real,id:'simulation',start:simulation.start,days:simulation.days,training:simulation.training};
         const next=C.completeExercise(state,mode,date,Math.random,hash);
-        choosingPhoto=false;show('exercise');
-        if(next===state) {exerciseMessage='打卡未完成，请重试。';return;}
+        if(next===state) {checkinFeedback(false,'打卡未完成，请重试。','打卡次数或赛季状态刚刚发生变化，请返回打卡页刷新后再试。');return;}
         const added=(next[mode].exercise.days[date]||0)-((state[mode].exercise.days||{})[date]||0);
         const wisdom=(next[mode].training.attributes[C.WISDOM]||0)-((state[mode].training.attributes||[])[C.WISDOM]||0);
         const snack=C.SNACKS.find(name=>next.snacks[name]>state.snacks[name]);
         const learned=next.skills.length>state.skills.length?next.skills[next.skills.length-1]:null;
         const upgraded=C.ZODIAC.find(animal=>next.qualities[animal]!==state.qualities[animal]);
         state=next;if(simulationHome) simulation.training=state.real.training;persist();
-        exerciseMessage=`打卡完成（${check.stamp}），补充步数 +${num(added)} 已计入${wisdom>0?'，智慧 +'+wisdom:''}${snack?'；获得'+snack+' ×1':''}${learned?'，习得'+learned:''}${upgraded?'，'+upgraded+'提升至'+state.qualities[upgraded]:''}；${review}。${check.note}`;
+        const rewards=[];
+        if(wisdom>0) rewards.push(`智慧 +${wisdom}`);
+        if(snack) rewards.push(`${snack} ×1`);
+        if(learned) rewards.push(`习得${learned}`);
+        if(upgraded) rewards.push(`${upgraded} 提升至 ${state.qualities[upgraded]}`);
+        const detail=[`拍摄时间：${check.stamp}`,rewards.length?`奖励：${rewards.join('、')}`:'',`审核：${review}`,check.note].filter(Boolean).join('\n');
+        checkinFeedback(true,`打卡完成，补充步数 +${num(added)} 已计入`,detail);
       };
-      if(photoReviewEndpoint) reviewPhoto(wx,photoReviewEndpoint,path,{sport:plan.sport,minutes:String(plan.minutes),date,hash},res=>{
-        choosingPhoto=false;
-        if(!res.ok) {show('exercise');exerciseMessage=`照片未通过审核：${res.message}`;return;}
-        complete('AI 审核通过');
-      });
-      else complete('未配置 AI 审核服务，本次仅做本地校验');
-    },fail:()=>{choosingPhoto=false;show('exercise');exerciseMessage='照片选择取消或失败，打卡未完成。';}});
+      const early=Number.isFinite(plan.start) && Number.isFinite(plan.end) && plan.end-plan.start<plan.minutes*60000;
+      if(photoReviewEndpoint) reviewPhoto(wx,photoReviewEndpoint,path,{sport:plan.sport,minutes:String(plan.minutes),date,hash,early:early?'1':'0'},res=>{
+        if(!res.ok) {checkinFeedback(false,`照片未通过审核：${res.message}`,early?'本次没有扣除打卡次数；提前结束的打卡只要求照片与运动相关，可换一张再试。':'本次没有扣除打卡次数，可换一张包含本人和运动元素的照片重试。');return;}
+        complete(early?'AI 审核通过（提前结束，按运动照片放行）':'AI 审核通过');
+      },{requirePerson:!early});
+      else complete('未配置 AI 审核服务，试玩模式只做本地校验');
+    },fail:()=>{checkinFeedback(false,'照片选择取消或失败，打卡未完成。','未选择照片不会扣除打卡次数，可重新选择一张原图。');}});
   }
   const go = (p) => { if(p!==page) { if(page==='race') {started=0;awardsAt=0;audio.stop();} if(p==='race') result=null; page=p; scroll=0; if(p!=='race') sound.music('menu'); } };
   const finishExercise = (now) => {
@@ -451,7 +463,16 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     finally {doing=false;}
   }
   const fullPage = () => page==='loading'||page==='login'||page==='welcome'||page==='preview'||(page==='race'&&!!(started||awardsAt));
-  const modalHeight = () => ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:496,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,photoRules:570,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
+  const modalHeight = () => {
+    // 打卡结果按正文与附加信息实际行数收缩，避免固定高度留下大片空白。
+    if(modal==='checkinResult') {
+      const message=(checkinResult&&checkinResult.message)||'打卡未完成。';
+      const lines=Math.max(1,linesOf(message,LW-72,FS.body).length);
+      const detail=checkinResult&&checkinResult.detail?linesOf(checkinResult.detail,LW-72,FS.cap).length:0;
+      return Math.min(Math.max(250,H-24),200+22*lines+18*detail);
+    }
+    return ({birth:Math.min(660,Math.max(598,H-130)),animals:425,source:470,simulation:480,simulationConfirm:300,menu:660,settings:386,rename:285,confirm:298,training:496,snacks:618,snackHelp:310,wisdomHelp:580,adResult:292,exercise:660,exerciseStop:300,photoRules:570,lineageDetail:340,skins:510,skinDetail:540,checkin:436})[modal] || 0;
+  };
   function contentHeight() {
     if(page==='welcome') return Math.max(40,Math.min(102,H*.12))+630;
     if(page==='preview') return Math.max(15,Math.min(65,H*.077))+679;
@@ -612,6 +633,7 @@ function mount({ canvas, wx, width, height, density, top = 0, bottom = 0, raf, s
     get exerciseMinutes() { return exerciseMinutes; }, set exerciseMinutes(v) { exerciseMinutes = v; },
     get exerciseMessage() { return exerciseMessage; }, set exerciseMessage(v) { exerciseMessage = v; },
     get choosingPhoto() { return choosingPhoto; }, set choosingPhoto(v) { choosingPhoto = v; },
+    get checkinResult() { return checkinResult; }, set checkinResult(v) { checkinResult = v; },
     get eventKind() { return eventKind; }, set eventKind(v) { eventKind = v; },
     get events() { return events; }, set events(v) { events = v; },
     get ranking() { return ranking; }, set ranking(v) { ranking = v; },
